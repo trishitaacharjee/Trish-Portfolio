@@ -1,49 +1,35 @@
-# Trishita Acharjee — Portfolio
+# Trishita Acharjee — Interactive 3D Portfolio
 
-A working collection of projects, technical experiments, and research in software and AI.
+An interactive 3D constellation portfolio built with **React**, **TypeScript**, **Three.js** (`@react-three/fiber` & `@react-three/drei`), **Framer Motion**, and **Tailwind CSS**, preserving the signature rose-blush & berry-plum visual identity.
 
-## About
+**Live Portfolio:** https://trishitaacharjee.github.io/Trish-Portfolio/
 
-I’m a Computer Science postgraduate interested in software engineering, AI/ML, data, and building practical technology.
+## Architecture
 
-This repository contains the source code for my personal portfolio, along with selected projects, research work, technical experiments, and professional experience.
+- `src/data/portfolioData.ts` — Typed dataset containing extracted bio, education, internships, skills, Giving Back philosophy, and 3D constellation project nodes.
+- `src/components/canvas/Scene.tsx` — Full-screen React Three Fiber scene with studio + rose/lilac rim lighting, floating particles, constellation topology edges, `OrbitControls`, and smooth camera focus transitions.
+- `src/components/canvas/ProjectNode.tsx` — Translucent crystalline architectural 3D nodes with metallic orbital rings, hover glow, and floating HTML labels.
+- `src/components/ui/Navbar.tsx` — Minimal glassmorphic HUD with GitHub link, Contact modal trigger, `2D Grid View` / `3D Constellation` toggle, theme switcher, and downloadable resume (`public/resume.pdf`).
+- `src/components/ui/ProjectDrawer.tsx` — Glassmorphic slide-in drawer displaying project architecture highlights, tech stack badges, and GitHub links.
+- `src/components/ui/FallbackGrid.tsx` — Responsive 2D view & automatic WebGL-unavailable fallback containing all projects, research, skills, experience timeline, and contact details.
 
-## Areas of Interest
+## Local Development
 
-- Software Engineering
-- Python Development
-- AI / Machine Learning
-- Data & SQL
-- API-based Applications
-- Cloud Technologies
-- Technical Research
+```bash
+npm install
+npm run dev
+```
 
-## Portfolio
+## Production Build & GitHub Pages Deployment
 
-Visit my portfolio:
-https://trishitaacharjee.github.io/Trish-Portfolio/
+```bash
+npm run build
+```
 
-## Featured Work
-
-### Medical Image Segmentation
-Research work exploring zero-shot medical image segmentation using vision foundation models and evidence-based mask selection.
-
-### Cloud Cost Comparison
-A Python-based tool for comparing cloud pricing across AWS, Azure, and Google Cloud.
-
-### Other Projects
-Additional software, AI, data, and research projects are showcased on the portfolio website.
-
-## Tech Stack
-
-Python • SQL • PyTorch • OpenCV • APIs • Cloud Platforms • Git • GitHub
+Configured with `base: '/Trish-Portfolio/'` in `vite.config.ts` and automated deployment via `.github/workflows/deploy.yml` on push to `main`.
 
 ## Contact
 
-Email: trishitaacharjee2@gmail.com
-
-Location: Bengaluru, India
-
-## Repository
-
-This repository contains the source code for my personal portfolio website.
+- **Email:** trishitaacharjee2@gmail.com
+- **Location:** Bengaluru, India
+- **GitHub:** https://github.com/trishitaacharjee

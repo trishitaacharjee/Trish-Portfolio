@@ -1,0 +1,134 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #FFF7F9;
+  --bg-soft: #FDEEF3;
+  --surface: #FFFFFF;
+  --surface-2: #FCE1EC;
+  --text: #402530;
+  --text-dim: #8C6B79;
+  --line: rgba(64, 37, 48, 0.12);
+  --pink: #F2A6C4;
+  --pink-strong: #E8759F;
+  --pink-deep: #7A1E3C;
+  --lilac: #C9AFDA;
+  --gold: #F0C48A;
+  --shadow: rgba(232, 117, 159, 0.20);
+  --glass: rgba(255, 255, 255, 0.76);
+  --glass-strong: rgba(255, 247, 249, 0.92);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #2B1620;
+    --bg-soft: #351C29;
+    --surface: #3B1F2E;
+    --surface-2: #452536;
+    --text: #FBE9F0;
+    --text-dim: #D3A8BC;
+    --line: rgba(251, 233, 240, 0.12);
+    --pink: #F2A6C4;
+    --pink-strong: #F08FB2;
+    --pink-deep: #7A1E3C;
+    --lilac: #C9AFDA;
+    --gold: #F0C48A;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --glass: rgba(59, 31, 46, 0.76);
+    --glass-strong: rgba(43, 22, 32, 0.92);
+  }
+}
+
+:root[data-theme='light'] {
+  --bg: #FFF7F9;
+  --bg-soft: #FDEEF3;
+  --surface: #FFFFFF;
+  --surface-2: #FCE1EC;
+  --text: #402530;
+  --text-dim: #8C6B79;
+  --line: rgba(64, 37, 48, 0.12);
+  --pink: #F2A6C4;
+  --pink-strong: #E8759F;
+  --pink-deep: #7A1E3C;
+  --lilac: #C9AFDA;
+  --gold: #F0C48A;
+  --shadow: rgba(232, 117, 159, 0.20);
+  --glass: rgba(255, 255, 255, 0.76);
+  --glass-strong: rgba(255, 247, 249, 0.92);
+}
+
+:root[data-theme='dark'] {
+  --bg: #2B1620;
+  --bg-soft: #351C29;
+  --surface: #3B1F2E;
+  --surface-2: #452536;
+  --text: #FBE9F0;
+  --text-dim: #D3A8BC;
+  --line: rgba(251, 233, 240, 0.12);
+  --pink: #F2A6C4;
+  --pink-strong: #F08FB2;
+  --pink-deep: #7A1E3C;
+  --lilac: #C9AFDA;
+  --gold: #F0C48A;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --glass: rgba(59, 31, 46, 0.76);
+  --glass-strong: rgba(43, 22, 32, 0.92);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--pink-strong);
+  color: #ffffff;
+}
+
+.glass-panel {
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 45px var(--shadow);
+}
+
+.glass-panel-strong {
+  background: var(--glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px var(--shadow);
+}
+
+/* Subtle scrollbar styling aligned with the pink palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-soft);
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--pink-strong) 55%, transparent);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--pink-strong);
+}

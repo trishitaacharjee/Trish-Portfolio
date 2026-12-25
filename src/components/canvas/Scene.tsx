@@ -4,7 +4,7 @@ import { Html, Line, OrbitControls, Sparkles } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { PROFILE, PROJECTS, ProjectCategory, ProjectItem } from '../../data/portfolioData';
-import { BlossomTree, ProjectNode } from './ProjectNode';
+import { BlossomTree, ProjectNode, getIslandLayout } from './ProjectNode';
 import { soundEngine } from '../../utils/sound';
 
 interface SceneProps {
@@ -17,65 +17,93 @@ interface SceneProps {
   onSelect: (project: ProjectItem | null) => void;
 }
 
-const DEFAULT_CAMERA_POS = new THREE.Vector3(0, 11.5, 19.5);
-const DEFAULT_TARGET = new THREE.Vector3(0, 0.5, 0);
+// Lower, immersive camera angle showcasing the 1.8x archipelago & dusk horizon
+const DEFAULT_CAMERA_POS = new THREE.Vector3(0, 7.6, 22.8);
+const DEFAULT_TARGET = new THREE.Vector3(0, 1.25, 0);
 
-/** Warm sunset-pink sky dome (#FCE7F3 horizon -> #F472B6 zenith) */
-function PinkSunsetSky({ isDark }: { isDark: boolean }) {
+/** Warm golden-peach & rose dusk sky dome (#FECDD3 -> #FDA4AF -> #881337) */
+function DuskHorizonSky({ isDark }: { isDark: boolean }) {
   const uniforms = useMemo(
     () => ({
-      uHorizon: { value: new THREE.Color('#FCE7F3') },
-      uZenith: { value: new THREE.Color('#F472B6') },
+      uGlow: { value: new THREE.Color('#FDE68A') },
+      uHorizon: { value: new THREE.Color('#FECDD3') },
+      uMid: { value: new THREE.Color('#FDA4AF') },
+      uZenith: { value: new THREE.Color('#881337') },
     }),
     []
   );
 
   useEffect(() => {
-    uniforms.uHorizon.value.set(isDark ? '#4A1D33' : '#FCE7F3');
-    uniforms.uZenith.value.set(isDark ? '#9D174D' : '#F472B6');
+    if (isDark) {
+      uniforms.uGlow.value.set('#FDBA74');
+      uniforms.uHorizon.value.set('#FB7185');
+      uniforms.uMid.value.set('#9F1239');
+      uniforms.uZenith.value.set('#3B0724');
+    } else {
+      uniforms.uGlow.value.set('#FDE68A');
+      uniforms.uHorizon.value.set('#FECDD3');
+      uniforms.uMid.value.set('#FDA4AF');
+      uniforms.uZenith.value.set('#881337');
+    }
   }, [isDark, uniforms]);
 
   return (
-    <mesh scale={65}>
-      <sphereGeometry args={[1, 32, 24]} />
-      <shaderMaterial
-        side={THREE.BackSide}
-        depthWrite={false}
-        uniforms={uniforms}
-        vertexShader={`
-          varying vec3 vWorldPos;
-          void main() {
-            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-            vWorldPos = worldPosition.xyz;
-            gl_Position = projectionMatrix * viewMatrix * worldPosition;
-          }
-        `}
-        fragmentShader={`
-          uniform vec3 uHorizon;
-          uniform vec3 uZenith;
-          varying vec3 vWorldPos;
-          void main() {
-            float h = clamp(normalize(vWorldPos).y * 0.85 + 0.15, 0.0, 1.0);
-            vec3 col = mix(uHorizon, uZenith, pow(h, 0.72));
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `}
-      />
-    </mesh>
+    <group>
+      <mesh scale={105}>
+        <sphereGeometry args={[1, 40, 28]} />
+        <shaderMaterial
+          side={THREE.BackSide}
+          depthWrite={false}
+          uniforms={uniforms}
+          vertexShader={`
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+              vWorldPos = worldPosition.xyz;
+              gl_Position = projectionMatrix * viewMatrix * worldPosition;
+            }
+          `}
+          fragmentShader={`
+            uniform vec3 uGlow;
+            uniform vec3 uHorizon;
+            uniform vec3 uMid;
+            uniform vec3 uZenith;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 dir = normalize(vWorldPos);
+              float h = clamp(dir.y, 0.0, 1.0);
+              vec3 horizonBand = mix(uGlow, uHorizon, smoothstep(0.0, 0.08, h));
+              vec3 lower = mix(horizonBand, uMid, smoothstep(0.06, 0.28, h));
+              vec3 col = mix(lower, uZenith, smoothstep(0.22, 0.72, h));
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `}
+        />
+      </mesh>
+      {/* Subtle warm dusk sun disc low on the horizon for rose-gold reflections */}
+      <mesh position={[18, 5.2, -72]}>
+        <circleGeometry args={[4.4, 32]} />
+        <meshBasicMaterial color="#FDE68A" transparent opacity={0.78} />
+      </mesh>
+      <mesh position={[18, 5.2, -72.5]}>
+        <circleGeometry args={[7.8, 32]} />
+        <meshBasicMaterial color="#FECDD3" transparent opacity={0.28} />
+      </mesh>
+    </group>
   );
 }
 
-/** Soft drifting low-poly clouds */
-function DriftingClouds({ isDark }: { isDark: boolean }) {
+/** Subtle, small, soft clouds high up near the distant horizon */
+function HorizonClouds() {
   const cloudsRef = useRef<THREE.Group>(null);
   const cloudConfigs = useMemo(
     () => [
-      { pos: [-14, 9.5, -14] as [number, number, number], scale: 1.2 },
-      { pos: [12, 10.5, -16] as [number, number, number], scale: 1.4 },
-      { pos: [-18, 8.8, 6] as [number, number, number], scale: 1.1 },
-      { pos: [17, 9.2, 8] as [number, number, number], scale: 1.3 },
-      { pos: [2, 11.2, -20] as [number, number, number], scale: 1.5 },
-      { pos: [-8, 10.0, 15] as [number, number, number], scale: 1.0 },
+      { pos: [-32, 13.5, -56] as [number, number, number], scale: 0.68 },
+      { pos: [14, 15.2, -62] as [number, number, number], scale: 0.76 },
+      { pos: [44, 13.8, -46] as [number, number, number], scale: 0.62 },
+      { pos: [-46, 14.5, -34] as [number, number, number], scale: 0.64 },
+      { pos: [42, 14.8, 40] as [number, number, number], scale: 0.7 },
+      { pos: [-38, 13.8, 44] as [number, number, number], scale: 0.6 },
     ],
     []
   );
@@ -85,28 +113,26 @@ function DriftingClouds({ isDark }: { isDark: boolean }) {
     const t = state.clock.getElapsedTime();
     cloudsRef.current.children.forEach((cloud, idx) => {
       const base = cloudConfigs[idx];
-      cloud.position.x = base.pos[0] + Math.sin(t * 0.08 + idx * 1.4) * 2.2;
-      cloud.position.y = base.pos[1] + Math.cos(t * 0.2 + idx) * 0.18;
+      cloud.position.x = base.pos[0] + Math.sin(t * 0.05 + idx * 1.7) * 2.4;
+      cloud.position.y = base.pos[1] + Math.cos(t * 0.14 + idx) * 0.15;
     });
   });
-
-  const cloudColor = isDark ? '#FBCFE8' : '#FFF7FB';
 
   return (
     <group ref={cloudsRef}>
       {cloudConfigs.map((cfg, idx) => (
         <group key={idx} position={cfg.pos} scale={cfg.scale}>
-          <mesh position={[0, 0, 0]}>
-            <dodecahedronGeometry args={[1.25, 0]} />
-            <meshStandardMaterial color={cloudColor} roughness={0.9} flatShading />
+          <mesh scale={[2.4, 0.72, 1.0]}>
+            <sphereGeometry args={[1, 14, 10]} />
+            <meshBasicMaterial color="#FFF1F2" transparent opacity={0.58} />
           </mesh>
-          <mesh position={[1.1, -0.2, 0.2]}>
-            <dodecahedronGeometry args={[0.9, 0]} />
-            <meshStandardMaterial color={cloudColor} roughness={0.9} flatShading />
+          <mesh position={[1.4, -0.15, 0.15]} scale={[1.5, 0.55, 0.85]}>
+            <sphereGeometry args={[1, 12, 10]} />
+            <meshBasicMaterial color="#FECDD3" transparent opacity={0.5} />
           </mesh>
-          <mesh position={[-1.05, -0.25, -0.1]}>
-            <dodecahedronGeometry args={[0.85, 0]} />
-            <meshStandardMaterial color={cloudColor} roughness={0.9} flatShading />
+          <mesh position={[-1.4, -0.18, -0.1]} scale={[1.4, 0.52, 0.8]}>
+            <sphereGeometry args={[1, 12, 10]} />
+            <meshBasicMaterial color="#FECDD3" transparent opacity={0.5} />
           </mesh>
         </group>
       ))}
@@ -114,10 +140,9 @@ function DriftingClouds({ isDark }: { isDark: boolean }) {
   );
 }
 
-/** Animated undulating rose-coral sea plane */
-function AnimatedRoseSea({ isDark }: { isDark: boolean }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const geometry = useMemo(() => new THREE.PlaneGeometry(88, 88, 72, 72), []);
+/** Rich glossy deep twilight-berry / midnight-plum sea (#3B1837 -> #581C4F) */
+function TwilightBerrySea({ isDark }: { isDark: boolean }) {
+  const geometry = useMemo(() => new THREE.PlaneGeometry(140, 140, 88, 88), []);
   const baseZ = useMemo(() => {
     const pos = geometry.attributes.position;
     const arr = new Float32Array(pos.count);
@@ -134,8 +159,8 @@ function AnimatedRoseSea({ isDark }: { isDark: boolean }) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const wave =
-        Math.sin(x * 0.35 + t * 1.35) * 0.09 +
-        Math.cos(y * 0.32 + t * 1.05) * 0.08;
+        Math.sin(x * 0.28 + t * 1.25) * 0.11 +
+        Math.cos(y * 0.26 + t * 0.95) * 0.1;
       pos.setZ(i, baseZ[i] + wave);
     }
     pos.needsUpdate = true;
@@ -144,25 +169,26 @@ function AnimatedRoseSea({ isDark }: { isDark: boolean }) {
 
   return (
     <mesh
-      ref={meshRef}
       geometry={geometry}
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, -0.02, 0]}
       receiveShadow
     >
-      <meshStandardMaterial
-        color={isDark ? '#831843' : '#FB7185'}
-        emissive={isDark ? '#4C0519' : '#F472B6'}
-        emissiveIntensity={isDark ? 0.28 : 0.14}
-        roughness={0.28}
-        metalness={0.18}
-        flatShading
+      <meshPhysicalMaterial
+        color={isDark ? '#3B1837' : '#581C4F'}
+        emissive={isDark ? '#240B22' : '#3B1837'}
+        emissiveIntensity={0.35}
+        roughness={0.11}
+        metalness={0.62}
+        clearcoat={1.0}
+        clearcoatRoughness={0.12}
+        reflectivity={1.0}
       />
     </mesh>
   );
 }
 
-/** Central Home / Studio Island with cozy pink pavilion, lantern, blossom trees & welcome sign */
+/** Larger 1.8x centerpiece Home Island with modern Japanese-inspired pink pavilion, golden lanterns & wooden dock */
 function StudioIsland({
   isSelectedHome,
   onSelectHome,
@@ -170,29 +196,49 @@ function StudioIsland({
   isSelectedHome: boolean;
   onSelectHome: () => void;
 }) {
-  const foamRef = useRef<THREE.Mesh>(null);
-  const lanternRef = useRef<THREE.Mesh>(null);
+  const foamInnerRef = useRef<THREE.Mesh>(null);
+  const foamOuterRef = useRef<THREE.Mesh>(null);
+  const mainLanternRef = useRef<THREE.Mesh>(null);
 
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
-    if (foamRef.current) {
-      const pulse = 1 + Math.sin(t * 1.9) * 0.035;
-      foamRef.current.scale.set(pulse, pulse, 1);
+    if (foamInnerRef.current) {
+      const pulse = 1.95 * (1 + Math.sin(t * 1.85) * 0.03);
+      foamInnerRef.current.scale.set(pulse, pulse, 1);
     }
-    if (lanternRef.current) {
-      lanternRef.current.rotation.z = Math.sin(t * 1.6) * 0.08;
+    if (foamOuterRef.current) {
+      const pulse2 = 1.95 * (1 + Math.cos(t * 1.65) * 0.04);
+      foamOuterRef.current.scale.set(pulse2, pulse2, 1);
+    }
+    if (mainLanternRef.current) {
+      mainLanternRef.current.rotation.z = Math.sin(t * 1.5) * 0.08;
     }
   });
 
   return (
     <group position={[0, 0, 0]}>
-      {/* Shore foam ring */}
-      <mesh ref={foamRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-        <ringGeometry args={[2.55, 2.86, 48]} />
-        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.72} />
+      {/* Crisp white animated shore foam rings */}
+      <mesh
+        ref={foamInnerRef}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.04, 0]}
+        scale={1.95}
+      >
+        <ringGeometry args={[2.56, 2.8, 56]} />
+        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.9} />
+      </mesh>
+      <mesh
+        ref={foamOuterRef}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.03, 0]}
+        scale={1.95}
+      >
+        <ringGeometry args={[2.92, 3.06, 56]} />
+        <meshBasicMaterial color="#FBCFE8" transparent opacity={0.42} />
       </mesh>
 
       <group
+        scale={1.95}
         onClick={(e) => {
           e.stopPropagation();
           soundEngine.playClick();
@@ -201,89 +247,168 @@ function StudioIsland({
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
-          soundEngine.playHover();
+          if (
+            typeof navigator === 'undefined' ||
+            !('userActivation' in navigator) ||
+            navigator.userActivation.hasBeenActive
+          ) {
+            soundEngine.playHover();
+          }
           document.body.style.cursor = 'pointer';
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'auto';
         }}
       >
-        {/* Warm sandy shore */}
+        {/* Warm cream-sand beach (#FFF1F2) */}
         <mesh position={[0, 0.1, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[2.35, 2.6, 0.26, 18]} />
-          <meshStandardMaterial color="#FDE4CF" roughness={0.88} flatShading />
+          <cylinderGeometry args={[2.38, 2.62, 0.26, 20]} />
+          <meshStandardMaterial color="#FFF1F2" roughness={0.85} flatShading />
         </mesh>
 
-        {/* Terraced pink-meadow hills */}
-        <mesh position={[0, 0.32, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.92, 2.2, 0.28, 16]} />
-          <meshStandardMaterial color="#FBCFE8" roughness={0.82} flatShading />
+        {/* Soft rose-terracotta terraced hills (#FB7185 -> #F43F5E) */}
+        <mesh position={[0, 0.31, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.95, 2.24, 0.28, 18]} />
+          <meshStandardMaterial color="#FB7185" roughness={0.76} flatShading />
         </mesh>
-        <mesh position={[0, 0.52, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.38, 1.72, 0.22, 14]} />
-          <meshStandardMaterial color="#F9A8D4" roughness={0.78} flatShading />
-        </mesh>
-
-        {/* Small wooden pier facing south toward the boat */}
-        <mesh position={[0, 0.14, 2.45]} castShadow receiveShadow>
-          <boxGeometry args={[0.56, 0.1, 0.95]} />
-          <meshStandardMaterial color="#D99B82" roughness={0.85} />
+        <mesh position={[0, 0.51, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.4, 1.76, 0.22, 16]} />
+          <meshStandardMaterial color="#F43F5E" roughness={0.72} flatShading />
         </mesh>
 
-        {/* Cozy Pink Pavilion */}
-        <group position={[0, 0.62, -0.15]}>
-          {/* Stone plinth */}
-          <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.88, 0.96, 0.12, 8]} />
-            <meshStandardMaterial color="#FFF1F6" roughness={0.6} />
+        {/* Wooden dock extending south into the deep plum sea with twin golden dock lanterns */}
+        <group position={[0, 0.14, 2.58]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.66, 0.1, 1.15]} />
+            <meshStandardMaterial color="#7C3F38" roughness={0.82} />
           </mesh>
-          {/* Four pavilion pillars */}
+          {/* Dock support posts */}
           {[
-            [-0.45, 0.42, -0.45],
-            [0.45, 0.42, -0.45],
-            [-0.45, 0.42, 0.45],
-            [0.45, 0.42, 0.45],
-          ].map((pos, i) => (
-            <mesh key={i} position={pos as [number, number, number]} castShadow>
-              <cylinderGeometry args={[0.055, 0.065, 0.72, 8]} />
-              <meshStandardMaterial color="#FFF5F9" roughness={0.5} />
+            [-0.28, -0.05, 0.48],
+            [0.28, -0.05, 0.48],
+            [-0.28, -0.05, -0.1],
+            [0.28, -0.05, -0.1],
+          ].map((pos, idx) => (
+            <mesh key={idx} position={pos as [number, number, number]}>
+              <cylinderGeometry args={[0.04, 0.04, 0.34, 6]} />
+              <meshStandardMaterial color="#5C2D3D" roughness={0.85} />
             </mesh>
           ))}
-          {/* Pitched layered pink roof */}
-          <mesh position={[0, 0.92, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-            <coneGeometry args={[1.05, 0.5, 4]} />
-            <meshStandardMaterial color="#E8759F" roughness={0.45} flatShading />
+          {/* Golden dock lanterns */}
+          {[-0.28, 0.28].map((lx, idx) => (
+            <group key={idx} position={[lx, 0.18, 0.48]}>
+              <mesh>
+                <sphereGeometry args={[0.065, 10, 10]} />
+                <meshStandardMaterial
+                  color="#FEF08A"
+                  emissive="#FBBF24"
+                  emissiveIntensity={1.8}
+                />
+              </mesh>
+            </group>
+          ))}
+          <pointLight color="#FBBF24" intensity={1.8} distance={5} position={[0, 0.45, 0.45]} />
+        </group>
+
+        {/* Glowing Japanese/Modern Pink Pavilion */}
+        <group position={[0, 0.61, -0.1]}>
+          {/* Cream stone plinth & steps */}
+          <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.92, 1.0, 0.12, 8]} />
+            <meshStandardMaterial color="#FFF1F2" roughness={0.55} />
           </mesh>
-          <mesh position={[0, 1.15, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-            <coneGeometry args={[0.56, 0.34, 4]} />
-            <meshStandardMaterial color="#F472B6" roughness={0.42} flatShading />
+          {/* Warm glowing interior shoji core */}
+          <mesh position={[0, 0.42, 0]}>
+            <boxGeometry args={[0.56, 0.56, 0.56]} />
+            <meshStandardMaterial
+              color="#FEF3C7"
+              emissive="#F59E0B"
+              emissiveIntensity={1.15}
+              transparent
+              opacity={0.78}
+            />
+          </mesh>
+          {/* Four pillars */}
+          {[
+            [-0.48, 0.44, -0.48],
+            [0.48, 0.44, -0.48],
+            [-0.48, 0.44, 0.48],
+            [0.48, 0.44, 0.48],
+          ].map((pos, i) => (
+            <mesh key={i} position={pos as [number, number, number]} castShadow>
+              <cylinderGeometry args={[0.055, 0.065, 0.76, 8]} />
+              <meshStandardMaterial color="#FFF1F2" roughness={0.45} />
+            </mesh>
+          ))}
+          {/* Tiered swept rose-pink pagoda roof */}
+          <mesh position={[0, 0.9, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[1.12, 0.46, 4]} />
+            <meshStandardMaterial color="#E11D48" roughness={0.42} flatShading />
+          </mesh>
+          <mesh position={[0, 1.16, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[0.66, 0.36, 4]} />
+            <meshStandardMaterial color="#F472B6" roughness={0.38} flatShading />
+          </mesh>
+          {/* Golden finial */}
+          <mesh position={[0, 1.38, 0]}>
+            <sphereGeometry args={[0.07, 10, 10]} />
+            <meshStandardMaterial
+              color="#FDE68A"
+              emissive="#FBBF24"
+              emissiveIntensity={1.5}
+              metalness={0.6}
+            />
           </mesh>
 
-          {/* Glowing warm lantern inside pavilion */}
-          <mesh ref={lanternRef} position={[0, 0.54, 0]}>
-            <sphereGeometry args={[0.14, 12, 12]} />
+          {/* Hanging warm golden pavilion lantern */}
+          <mesh ref={mainLanternRef} position={[0, 0.6, 0.56]}>
+            <sphereGeometry args={[0.1, 12, 12]} />
             <meshStandardMaterial
               color="#FEF08A"
-              emissive="#F0C48A"
-              emissiveIntensity={1.65}
+              emissive="#FBBF24"
+              emissiveIntensity={2.0}
             />
           </mesh>
           <pointLight
             color="#FDE68A"
-            intensity={2.2}
-            distance={6}
-            position={[0, 0.55, 0]}
+            intensity={3.6}
+            distance={10}
+            position={[0, 0.65, 0]}
           />
         </group>
 
-        {/* Cherry-blossom trees framing the Studio Island */}
-        <BlossomTree position={[-1.35, 0.44, 0.45]} scale={1.1} phase={0.2} petalColor="#F9A8D4" />
-        <BlossomTree position={[1.32, 0.44, 0.35]} scale={1.0} phase={1.4} petalColor="#FBCFE8" />
-        <BlossomTree position={[-0.95, 0.44, -1.25]} scale={0.95} phase={2.6} petalColor="#F472B6" />
-        <BlossomTree position={[1.05, 0.44, -1.15]} scale={0.85} phase={3.8} petalColor="#F9A8D4" />
+        {/* Vibrant cherry-blossom trees framing the Studio Island */}
+        <BlossomTree
+          position={[-1.4, 0.44, 0.45]}
+          scale={1.12}
+          phase={0.2}
+          primaryCanopy="#F472B6"
+          secondaryCanopy="#FBCFE8"
+        />
+        <BlossomTree
+          position={[1.38, 0.44, 0.35]}
+          scale={1.02}
+          phase={1.4}
+          primaryCanopy="#FBCFE8"
+          secondaryCanopy="#F472B6"
+        />
+        <BlossomTree
+          position={[-0.95, 0.44, -1.28]}
+          scale={0.96}
+          phase={2.6}
+          primaryCanopy="#F472B6"
+          secondaryCanopy="#FBCFE8"
+        />
+        <BlossomTree
+          position={[1.08, 0.44, -1.18]}
+          scale={0.88}
+          phase={3.8}
+          primaryCanopy="#FBCFE8"
+          secondaryCanopy="#F472B6"
+        />
 
         {/* Floating "Trishita Acharjee" welcome sign */}
-        <Html position={[0, 2.55, 0]} center distanceFactor={15} zIndexRange={[25, 0]}>
+        <Html position={[0, 2.35, 0]} center distanceFactor={16} zIndexRange={[25, 0]}>
           <button
             type="button"
             onClick={() => {
@@ -294,11 +419,11 @@ function StudioIsland({
             className={`flex flex-col items-center rounded-2xl border px-4 py-2 text-center transition-all duration-200 select-none whitespace-nowrap ${
               isSelectedHome
                 ? 'scale-105 border-portfolio-pink-strong bg-portfolio-pink-strong text-white shadow-rose'
-                : 'border-portfolio-line bg-portfolio-surface/92 text-portfolio-text shadow-rose-sm backdrop-blur-md hover:border-portfolio-pink-strong'
+                : 'border-portfolio-line bg-portfolio-surface/94 text-portfolio-text shadow-rose-sm backdrop-blur-md hover:border-portfolio-pink-strong'
             }`}
           >
             <span className="font-mono text-[9px] font-bold uppercase tracking-widest opacity-80">
-              Studio Island
+              Home Island
             </span>
             <span className="font-serif text-sm font-bold tracking-tight">
               {PROFILE.name}
@@ -310,78 +435,76 @@ function StudioIsland({
   );
 }
 
-/** Cute miniature origami paper boat that sails across the sea toward the selected island */
+/** Cute miniature origami paper boat that sails smoothly toward the selected island */
 function PaperBoat({ destination }: { destination: [number, number, number] }) {
   const boatRef = useRef<THREE.Group>(null);
-  const currentPos = useRef(new THREE.Vector3(0, 0.08, 3.25));
+  const currentPos = useRef(new THREE.Vector3(0, 0.1, 6.4));
   const currentYaw = useRef(0);
 
   useFrame((state, delta) => {
     if (!boatRef.current) return;
     const t = state.clock.getElapsedTime();
 
-    const targetVec = new THREE.Vector3(destination[0], 0.08, destination[2]);
+    const targetVec = new THREE.Vector3(destination[0], 0.1, destination[2]);
     const dir = targetVec.clone().sub(currentPos.current);
     const dist = dir.length();
 
-    if (dist > 0.06) {
-      const moveStep = Math.min(dist, delta * 5.2);
+    if (dist > 0.08) {
+      const moveStep = Math.min(dist, delta * 6.8);
       dir.normalize();
       currentPos.current.addScaledVector(dir, moveStep);
 
       const targetYaw = Math.atan2(dir.x, dir.z);
-      // Shortest angular interpolation
       let diff = targetYaw - currentYaw.current;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      currentYaw.current += diff * Math.min(1, delta * 6);
+      currentYaw.current += diff * Math.min(1, delta * 6.5);
     }
 
-    const waveBob = Math.sin(t * 2.4) * 0.055;
+    const waveBob = Math.sin(t * 2.4) * 0.065;
     const waveTilt = Math.cos(t * 2.1) * 0.07;
 
     boatRef.current.position.set(
       currentPos.current.x,
-      0.08 + waveBob,
+      0.1 + waveBob,
       currentPos.current.z
     );
-    boatRef.current.rotation.set(waveTilt, currentYaw.current, Math.sin(t * 1.9) * 0.06);
+    boatRef.current.rotation.set(
+      waveTilt,
+      currentYaw.current,
+      Math.sin(t * 1.9) * 0.06
+    );
   });
 
   return (
-    <group ref={boatRef} position={[0, 0.08, 3.25]}>
-      {/* Origami paper hull */}
+    <group ref={boatRef} position={[0, 0.1, 6.4]} scale={1.35}>
       <mesh position={[0, 0.08, 0]} castShadow>
         <boxGeometry args={[0.38, 0.14, 0.72]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.45} />
+        <meshStandardMaterial color="#FFF1F2" roughness={0.4} />
       </mesh>
-      {/* Bow & stern tips */}
       <mesh position={[0, 0.11, 0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <coneGeometry args={[0.2, 0.34, 4]} />
-        <meshStandardMaterial color="#FFF1F6" roughness={0.45} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.4} />
       </mesh>
       <mesh position={[0, 0.11, -0.45]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
         <coneGeometry args={[0.2, 0.34, 4]} />
-        <meshStandardMaterial color="#FFF1F6" roughness={0.45} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.4} />
       </mesh>
-      {/* Pink origami sail */}
       <mesh position={[0, 0.36, 0.02]} castShadow>
         <coneGeometry args={[0.26, 0.56, 3]} />
-        <meshStandardMaterial color="#F472B6" roughness={0.4} flatShading />
+        <meshStandardMaterial color="#F472B6" roughness={0.38} flatShading />
       </mesh>
-      {/* Tiny warm boat lantern */}
       <mesh position={[0, 0.24, 0.3]}>
-        <sphereGeometry args={[0.055, 10, 10]} />
+        <sphereGeometry args={[0.06, 10, 10]} />
         <meshStandardMaterial
           color="#FEF08A"
-          emissive="#F0C48A"
-          emissiveIntensity={1.6}
+          emissive="#FBBF24"
+          emissiveIntensity={1.9}
         />
       </mesh>
-      {/* Subtle wake ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <ringGeometry args={[0.38, 0.52, 24]} />
-        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.5} />
+        <ringGeometry args={[0.4, 0.56, 24]} />
+        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.68} />
       </mesh>
     </group>
   );
@@ -401,13 +524,14 @@ function CameraRig({ selectedProject, resetSignal }: CameraRigProps) {
 
   useEffect(() => {
     if (selectedProject) {
-      const [x, , z] = selectedProject.position;
-      // Aim slightly toward island & keep camera elevated cleanly above the sea
+      const layout = getIslandLayout(selectedProject);
+      const [x, , z] = layout.position;
       const radial = new THREE.Vector3(x, 0, z).normalize();
+      // Immersive close-up low camera angle framing the 1.8x island & horizon
       const offsetCam = new THREE.Vector3(x, 0, z)
-        .addScaledVector(radial, 6.2)
-        .add(new THREE.Vector3(1.6, 4.4, 2.2));
-      desiredTarget.current.set(x, 0.85, z);
+        .addScaledVector(radial, 8.2)
+        .add(new THREE.Vector3(2.2, 4.6, 2.8));
+      desiredTarget.current.set(x, 1.35, z);
       desiredPos.current.copy(offsetCam);
       isTransitioning.current = true;
     } else {
@@ -440,10 +564,10 @@ function CameraRig({ selectedProject, resetSignal }: CameraRigProps) {
       enableDamping
       dampingFactor={0.06}
       enablePan={false}
-      minDistance={5.5}
-      maxDistance={28}
-      minPolarAngle={Math.PI * 0.16}
-      maxPolarAngle={Math.PI * 0.45}
+      minDistance={6.5}
+      maxDistance={36}
+      minPolarAngle={Math.PI * 0.14}
+      maxPolarAngle={Math.PI * 0.46}
       rotateSpeed={0.68}
       zoomSpeed={0.85}
       onStart={() => {
@@ -476,16 +600,18 @@ function ArchipelagoContent({
     const result: ArchipelagoEdge[] = [];
 
     for (const proj of PROJECTS) {
+      const fromPos = getIslandLayout(proj).position;
       for (const targetId of proj.connections) {
         const target = map.get(targetId);
         if (!target) continue;
         const pairKey = [proj.id, target.id].sort().join('--');
         if (seen.has(pairKey)) continue;
         seen.add(pairKey);
+        const toPos = getIslandLayout(target).position;
         result.push({
           key: pairKey,
-          from: [proj.position[0], 0.14, proj.position[2]],
-          to: [target.position[0], 0.14, target.position[2]],
+          from: [fromPos[0], 0.18, fromPos[2]],
+          to: [toPos[0], 0.18, toPos[2]],
           fromId: proj.id,
           toId: target.id,
         });
@@ -494,53 +620,52 @@ function ArchipelagoContent({
     return result;
   }, []);
 
-  // Calculate where the miniature paper boat should sail
   const boatDestination = useMemo<[number, number, number]>(() => {
-    if (!selectedProject) return [0, 0, 3.25];
-    const [x, , z] = selectedProject.position;
-    // Dock just offshore facing back toward the center Studio Island
+    if (!selectedProject) return [0, 0, 6.4];
+    const [x, , z] = getIslandLayout(selectedProject).position;
     const len = Math.hypot(x, z) || 1;
-    const dockDist = Math.max(2.0, len - 2.35);
+    const dockDist = Math.max(3.6, len - 3.9);
     return [(x / len) * dockDist, 0, (z / len) * dockDist];
   }, [selectedProject]);
 
   return (
     <>
-      <fog attach="fog" args={[isDark ? '#4A1D33' : '#FCE7F3', 24, 58]} />
+      <fog attach="fog" args={[isDark ? '#6D1439' : '#FECDD3', 38, 86]} />
 
-      <PinkSunsetSky isDark={isDark} />
-      <DriftingClouds isDark={isDark} />
+      <DuskHorizonSky isDark={isDark} />
+      <HorizonClouds />
 
-      {/* Sunlit meadow lighting */}
-      <ambientLight intensity={isDark ? 0.75 : 0.98} color="#FFF1F6" />
+      {/* Warm rose-gold dusk sun + twilight sky bounce lighting */}
+      <ambientLight intensity={isDark ? 0.58 : 0.72} color="#FFF1F2" />
       <hemisphereLight
-        intensity={isDark ? 0.6 : 0.85}
-        color="#FCE7F3"
-        groundColor="#F472B6"
+        intensity={isDark ? 0.5 : 0.78}
+        color="#FECDD3"
+        groundColor="#3B1837"
       />
+      {/* Bright rose-gold sunlight creating glossy reflections across the twilight-berry sea */}
       <directionalLight
-        position={[14, 18, 12]}
-        intensity={isDark ? 1.15 : 1.55}
-        color="#FFF5E9"
+        position={[18, 13, -36]}
+        intensity={isDark ? 1.8 : 2.35}
+        color="#FDE68A"
         castShadow
         shadow-mapSize={[1024, 1024]}
       />
-      <directionalLight position={[-12, 8, -10]} intensity={0.75} color="#F472B6" />
+      <directionalLight position={[-16, 10, 16]} intensity={0.9} color="#FDA4AF" />
 
-      {/* Floating cherry-blossom petals drifting in the breeze */}
+      {/* Floating cherry-blossom petals drifting in the dusk breeze */}
       <Sparkles
-        count={85}
-        scale={[26, 6, 26]}
-        position={[0, 2.5, 0]}
-        size={3.4}
-        speed={0.35}
-        opacity={0.7}
+        count={90}
+        scale={[38, 7, 38]}
+        position={[0, 3.2, 0]}
+        size={3.6}
+        speed={0.32}
+        opacity={0.75}
         color="#FBCFE8"
       />
 
-      <AnimatedRoseSea isDark={isDark} />
+      <TwilightBerrySea isDark={isDark} />
 
-      {/* Sea-chart dotted route lines linking related islands */}
+      {/* Faint luminous sea-chart routes over the deep plum ocean */}
       {edges.map((edge) => {
         const isHighlighted =
           selectedProject?.id === edge.fromId ||
@@ -552,27 +677,27 @@ function ArchipelagoContent({
           <Line
             key={edge.key}
             points={[edge.from, edge.to]}
-            color={isHighlighted ? '#FFF1F6' : '#FBCFE8'}
-            lineWidth={isHighlighted ? 2 : 1.1}
+            color={isHighlighted ? '#FDE68A' : '#FBCFE8'}
+            lineWidth={isHighlighted ? 2.2 : 1.1}
             dashed
-            dashSize={0.45}
-            gapSize={0.35}
+            dashSize={0.65}
+            gapSize={0.45}
             transparent
-            opacity={isHighlighted ? 0.82 : 0.32}
+            opacity={isHighlighted ? 0.85 : 0.28}
           />
         );
       })}
 
-      {/* Central Home / Studio Island */}
+      {/* Larger 1.8x Centerpiece Home Island */}
       <StudioIsland
         isSelectedHome={selectedProject === null}
         onSelectHome={() => onSelect(null)}
       />
 
-      {/* Miniature Paper Boat sailing across the water */}
+      {/* Miniature Paper Boat sailing across the deep twilight sea */}
       <PaperBoat destination={boatDestination} />
 
-      {/* Sculpted Project Islands */}
+      {/* Organic 1.8x Sculpted Project Islands */}
       {PROJECTS.map((project, index) => {
         const isDimmed = activeCategory !== 'All' && project.category !== activeCategory;
         return (
@@ -600,7 +725,7 @@ export function Scene(props: SceneProps) {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 11.5, 19.5], fov: 44, near: 0.2, far: 120 }}
+        camera={{ position: [0, 7.6, 22.8], fov: 45, near: 0.2, far: 180 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onPointerMissed={() => {
           if (props.selectedProject) {

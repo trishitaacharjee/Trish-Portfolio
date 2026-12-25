@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { IslandLandmark, ProjectItem } from '../../data/portfolioData';
+import type { ProjectItem } from '../../data/portfolioData';
 import { soundEngine } from '../../utils/sound';
 
-interface KineticSculptureProps {
+interface GalleryDisplayProps {
   activeProject: ProjectItem | null;
   activeIndex: number;
   isSelected: boolean;
@@ -12,28 +12,196 @@ interface KineticSculptureProps {
   onSculptureClick: () => void;
 }
 
-function renderCoreGeometry(landmark: IslandLandmark | null) {
-  switch (landmark) {
-    case 'beacon':
-      return <octahedronGeometry args={[0.88, 0]} />;
-    case 'dome':
-      return <icosahedronGeometry args={[0.86, 0]} />;
-    case 'tower':
-      return <dodecahedronGeometry args={[0.84, 0]} />;
-    case 'radar':
-      return <torusKnotGeometry args={[0.56, 0.19, 110, 18]} />;
-    case 'portal':
-      return <torusGeometry args={[0.68, 0.22, 24, 64]} />;
-    case 'lighthouse':
-      return <octahedronGeometry args={[0.92, 1]} />;
-    case 'windmill':
-      return <boxGeometry args={[1.05, 1.05, 1.05]} />;
-    case 'compass':
-      return <tetrahedronGeometry args={[1.02, 0]} />;
-    case 'holocube':
-      return <icosahedronGeometry args={[0.88, 1]} />;
-    default:
-      return <octahedronGeometry args={[0.88, 0]} />;
+/** Generate a realistic honed rose-marble texture for the plinth */
+function createRoseMarbleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    grad.addColorStop(0, '#FDF2F8');
+    grad.addColorStop(0.5, '#FCE7F3');
+    grad.addColorStop(1, '#FBCFE8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Soft organic rose-quartz & warm taupe marble veins
+    for (let v = 0; v < 22; v++) {
+      ctx.beginPath();
+      let x = (v * 73) % 512;
+      let y = 0;
+      ctx.moveTo(x, y);
+      for (let step = 0; step < 18; step++) {
+        x += Math.sin(step * 0.7 + v) * 26 + ((v % 3) - 1) * 10;
+        y += 30;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle =
+        v % 3 === 0
+          ? 'rgba(244, 114, 182, 0.16)'
+          : v % 2 === 0
+            ? 'rgba(190, 24, 93, 0.08)'
+            : 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1 + (v % 4) * 0.85;
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+      if (lines.length === maxLines) break;
+    } else {
+      current = test;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}
+
+/** Paint crisp high-resolution editorial project typography & geometric preview onto canvas */
+function paintProjectCanvas(
+  canvas: HTMLCanvasElement,
+  project: ProjectItem | null,
+  index: number
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle translucent glass vignette so typography reads crisply over the live shader
+  const overlayGrad = ctx.createLinearGradient(0, 0, 0, h);
+  overlayGrad.addColorStop(0, 'rgba(255, 245, 250, 0.18)');
+  overlayGrad.addColorStop(0.55, 'rgba(42, 14, 38, 0.28)');
+  overlayGrad.addColorStop(1, 'rgba(30, 10, 28, 0.72)');
+  ctx.fillStyle = overlayGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Inner architectural hairline border
+  ctx.strokeStyle = 'rgba(255, 241, 242, 0.38)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 36, w - 72, h - 72);
+
+  if (!project) {
+    // Studio default state
+    ctx.fillStyle = 'rgba(255, 241, 242, 0.85)';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText('GALLERY // STUDIO 00', 68, 96);
+
+    ctx.fillStyle = '#FFF1F2';
+    ctx.font = '700 132px Inter, sans-serif';
+    ctx.fillText('TA', 64, 280);
+
+    ctx.fillStyle = '#FFF1F2';
+    ctx.font = '700 44px Inter, sans-serif';
+    ctx.fillText('AI Systems,', 68, h - 250);
+    ctx.fillText('Vision & Cloud.', 68, h - 196);
+
+    ctx.fillStyle = 'rgba(253, 205, 211, 0.92)';
+    ctx.font = '500 22px "JetBrains Mono", monospace';
+    ctx.fillText('SELECT A WORK TO INSPECT →', 68, h - 98);
+    return;
+  }
+
+  const numStr = String(index + 1).padStart(2, '0');
+
+  // Top metadata row
+  ctx.fillStyle = 'rgba(255, 241, 242, 0.88)';
+  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillText(`NO. ${numStr}`, 68, 96);
+
+  // Category pill on top-right
+  const catText = project.category.toUpperCase();
+  ctx.font = '600 19px "JetBrains Mono", monospace';
+  const catWidth = ctx.measureText(catText).width + 36;
+  ctx.fillStyle = 'rgba(255, 241, 242, 0.22)';
+  ctx.beginPath();
+  ctx.roundRect(w - 68 - catWidth, 66, catWidth, 42, 21);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 241, 242, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFF1F2';
+  ctx.fillText(catText, w - 68 - catWidth + 18, 94);
+
+  // Monumental translucent index watermark
+  ctx.fillStyle = 'rgba(255, 241, 242, 0.16)';
+  ctx.font = '700 210px Inter, sans-serif';
+  ctx.fillText(numStr, 58, 340);
+
+  // Minimalist architectural waveform / node emblem unique to each project
+  ctx.save();
+  ctx.translate(w - 150, 260);
+  ctx.strokeStyle = 'rgba(255, 241, 242, 0.65)';
+  ctx.lineWidth = 2.5;
+  for (let r = 1; r <= 3; r++) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 26, (index * 0.6) % Math.PI, Math.PI * 1.6 + r * 0.4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#FFF1F2';
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp Project Title
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 52px Inter, sans-serif';
+  const titleLines = wrapLines(ctx, project.title, w - 136, 3);
+  const titleStartY = h - 330 - (titleLines.length - 1) * 58;
+  titleLines.forEach((line, i) => {
+    ctx.fillText(line, 68, titleStartY + i * 60);
+  });
+
+  // Short summary snippet
+  ctx.fillStyle = 'rgba(252, 231, 243, 0.88)';
+  ctx.font = '400 23px Inter, sans-serif';
+  const summaryLines = wrapLines(ctx, project.summary, w - 136, 2);
+  summaryLines.forEach((line, i) => {
+    ctx.fillText(line, 68, h - 208 + i * 32);
+  });
+
+  // Bottom tech stack tags
+  let chipX = 68;
+  const chipY = h - 112;
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  for (const tech of project.techStack.slice(0, 3)) {
+    const label = tech.toUpperCase();
+    const bw = ctx.measureText(label).width + 24;
+    if (chipX + bw > w - 68) break;
+    ctx.fillStyle = 'rgba(255, 241, 242, 0.16)';
+    ctx.beginPath();
+    ctx.roundRect(chipX, chipY, bw, 36, 8);
+    ctx.fill();
+    ctx.fillStyle = '#FFF1F2';
+    ctx.fillText(label, chipX + 12, chipY + 24);
+    chipX += bw + 10;
   }
 }
 
@@ -41,120 +209,143 @@ export function KineticSculpture({
   activeProject,
   activeIndex,
   isSelected,
-  position = [1.45, 0, 0],
+  position = [1.55, 0, 0],
   onSculptureClick,
-}: KineticSculptureProps) {
-  const sculptureGroupRef = useRef<THREE.Group>(null);
-  const outerCrystalRef = useRef<THREE.Mesh>(null);
-  const innerCoreRef = useRef<THREE.Mesh>(null);
-  const ring1Ref = useRef<THREE.Group>(null);
-  const ring2Ref = useRef<THREE.Group>(null);
-  const ring3Ref = useRef<THREE.Group>(null);
-  const crystalMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
-  const innerMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const rimLightRef = useRef<THREE.PointLight>(null);
-
+}: GalleryDisplayProps) {
+  const frameGroupRef = useRef<THREE.Group>(null);
+  const shaderMatRef = useRef<THREE.ShaderMaterial>(null);
+  const matARef = useRef<THREE.MeshBasicMaterial>(null);
+  const matBRef = useRef<THREE.MeshBasicMaterial>(null);
   const [hovered, setHovered] = useState(false);
 
-  const targetColor = useMemo(() => {
-    const hex = activeProject?.accentHex ?? '#F472B6';
-    return new THREE.Color(hex);
-  }, [activeProject]);
+  const marbleTexture = useMemo(() => createRoseMarbleTexture(), []);
 
-  const currentColor = useRef(new THREE.Color('#F472B6'));
-  const speedScalar = useRef(1);
+  // Generative fluid rose-quartz shader uniforms
+  const shaderUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uSeed: { value: 0 },
+      uColorA: { value: new THREE.Color('#F472B6') },
+      uColorB: { value: new THREE.Color('#FDA4AF') },
+      uColorC: { value: new THREE.Color('#4C1D3D') },
+    }),
+    []
+  );
+
+  // Double-buffered canvas textures for smooth crossfades between projects
+  const bufferState = useMemo(() => {
+    const canvasA = document.createElement('canvas');
+    canvasA.width = 768;
+    canvasA.height = 960;
+    const canvasB = document.createElement('canvas');
+    canvasB.width = 768;
+    canvasB.height = 960;
+
+    paintProjectCanvas(canvasA, null, -1);
+
+    const texA = new THREE.CanvasTexture(canvasA);
+    texA.colorSpace = THREE.SRGBColorSpace;
+    const texB = new THREE.CanvasTexture(canvasB);
+    texB.colorSpace = THREE.SRGBColorSpace;
+
+    return {
+      canvasA,
+      canvasB,
+      texA,
+      texB,
+      showingA: true,
+      blend: 0, // 0 = A visible, 1 = B visible
+      lastId: '__init__',
+    };
+  }, []);
+
+  const targetColors = useMemo(() => {
+    const idx = activeIndex >= 0 ? activeIndex : 0;
+    const palettes: Array<[string, string, string]> = [
+      ['#F472B6', '#FBCFE8', '#581C4F'],
+      ['#EC4899', '#FDA4AF', '#4A1844'],
+      ['#FB7185', '#FDE68A', '#4C1D3D'],
+      ['#C9AFDA', '#F472B6', '#3B1837'],
+      ['#F43F5E', '#FECDD3', '#50173C'],
+    ];
+    const [a, b, c] = palettes[idx % palettes.length];
+    return {
+      a: new THREE.Color(activeProject?.accentHex ?? a),
+      b: new THREE.Color(b),
+      c: new THREE.Color(c),
+      seed: idx * 1.37 + 0.5,
+    };
+  }, [activeProject, activeIndex]);
+
+  useEffect(() => {
+    const nextId = activeProject?.id ?? '__default__';
+    if (nextId === bufferState.lastId) return;
+    bufferState.lastId = nextId;
+
+    if (bufferState.showingA) {
+      paintProjectCanvas(bufferState.canvasB, activeProject, activeIndex);
+      bufferState.texB.needsUpdate = true;
+      bufferState.showingA = false;
+    } else {
+      paintProjectCanvas(bufferState.canvasA, activeProject, activeIndex);
+      bufferState.texA.needsUpdate = true;
+      bufferState.showingA = true;
+    }
+  }, [activeProject, activeIndex, bufferState]);
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
-    const hasActive = activeProject !== null;
 
-    // Smoothly interpolate glow color and kinetic velocity
-    currentColor.current.lerp(targetColor, Math.min(1, delta * 4.5));
-    const desiredSpeed = isSelected ? 1.85 : hasActive || hovered ? 1.45 : 0.75;
-    speedScalar.current = THREE.MathUtils.lerp(
-      speedScalar.current,
-      desiredSpeed,
-      Math.min(1, delta * 3.5)
+    // Advance generative shader & smoothly interpolate colors
+    if (shaderMatRef.current) {
+      shaderMatRef.current.uniforms.uTime.value = t;
+      shaderMatRef.current.uniforms.uSeed.value = THREE.MathUtils.lerp(
+        shaderMatRef.current.uniforms.uSeed.value,
+        targetColors.seed,
+        Math.min(1, delta * 3.5)
+      );
+      (shaderMatRef.current.uniforms.uColorA.value as THREE.Color).lerp(
+        targetColors.a,
+        Math.min(1, delta * 4.2)
+      );
+      (shaderMatRef.current.uniforms.uColorB.value as THREE.Color).lerp(
+        targetColors.b,
+        Math.min(1, delta * 4.2)
+      );
+      (shaderMatRef.current.uniforms.uColorC.value as THREE.Color).lerp(
+        targetColors.c,
+        Math.min(1, delta * 4.2)
+      );
+    }
+
+    // Crossfade double-buffered canvas overlay smoothly
+    const targetBlend = bufferState.showingA ? 0 : 1;
+    bufferState.blend = THREE.MathUtils.lerp(
+      bufferState.blend,
+      targetBlend,
+      Math.min(1, delta * 7.5)
     );
-
-    if (crystalMatRef.current) {
-      crystalMatRef.current.color.copy(currentColor.current);
-      crystalMatRef.current.emissive.copy(currentColor.current);
-      crystalMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
-        crystalMatRef.current.emissiveIntensity,
-        isSelected ? 0.55 : hasActive || hovered ? 0.42 : 0.22,
-        Math.min(1, delta * 4)
-      );
+    if (matARef.current && matBRef.current) {
+      matARef.current.opacity = 1 - bufferState.blend;
+      matBRef.current.opacity = bufferState.blend;
     }
 
-    if (innerMatRef.current) {
-      innerMatRef.current.emissive.copy(currentColor.current);
-    }
-
-    if (rimLightRef.current) {
-      rimLightRef.current.color.copy(currentColor.current);
-      rimLightRef.current.intensity = THREE.MathUtils.lerp(
-        rimLightRef.current.intensity,
-        isSelected ? 4.2 : hasActive || hovered ? 3.2 : 2.1,
-        Math.min(1, delta * 4)
-      );
-    }
-
-    // Levitation + scale response
-    if (sculptureGroupRef.current) {
-      const hoverLift = hasActive ? 0.14 : 0;
-      const targetY = 1.92 + hoverLift + Math.sin(t * 1.25) * 0.1;
-      sculptureGroupRef.current.position.y = THREE.MathUtils.lerp(
-        sculptureGroupRef.current.position.y,
+    // Subtle floating hover over the rose-marble plinth
+    if (frameGroupRef.current) {
+      const hoverFloat = Math.sin(t * 1.4) * 0.032;
+      const targetY = 2.28 + hoverFloat + (isSelected ? 0.05 : 0);
+      frameGroupRef.current.position.y = THREE.MathUtils.lerp(
+        frameGroupRef.current.position.y,
         targetY,
-        Math.min(1, delta * 4)
+        Math.min(1, delta * 5)
       );
-
-      const targetScale = isSelected ? 1.12 : hovered ? 1.06 : 1.0;
+      const targetScale = isSelected ? 1.05 : hovered ? 1.025 : 1.0;
       const nextScale = THREE.MathUtils.lerp(
-        sculptureGroupRef.current.scale.x,
+        frameGroupRef.current.scale.x,
         targetScale,
         Math.min(1, delta * 5)
       );
-      sculptureGroupRef.current.scale.setScalar(nextScale);
-    }
-
-    // Kinetic core rotation shifts smoothly by project index
-    const tiltBias = activeIndex >= 0 ? (activeIndex % 5) * 0.22 : 0;
-    if (outerCrystalRef.current) {
-      outerCrystalRef.current.rotation.y += delta * 0.42 * speedScalar.current;
-      outerCrystalRef.current.rotation.x = THREE.MathUtils.lerp(
-        outerCrystalRef.current.rotation.x,
-        0.24 + tiltBias + Math.sin(t * 0.6) * 0.12,
-        Math.min(1, delta * 3.5)
-      );
-    }
-
-    if (innerCoreRef.current) {
-      innerCoreRef.current.rotation.y -= delta * 0.65 * speedScalar.current;
-      innerCoreRef.current.rotation.z += delta * 0.35 * speedScalar.current;
-    }
-
-    // Orbiting brushed-metal & rose-glass rings
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.z += delta * 0.48 * speedScalar.current;
-      ring1Ref.current.rotation.x = THREE.MathUtils.lerp(
-        ring1Ref.current.rotation.x,
-        Math.PI / 2.7 + tiltBias * 0.35,
-        Math.min(1, delta * 3)
-      );
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.z -= delta * 0.38 * speedScalar.current;
-      ring2Ref.current.rotation.y = THREE.MathUtils.lerp(
-        ring2Ref.current.rotation.y,
-        0.45 - tiltBias * 0.25,
-        Math.min(1, delta * 3)
-      );
-    }
-    if (ring3Ref.current) {
-      ring3Ref.current.rotation.x += delta * 0.32 * speedScalar.current;
-      ring3Ref.current.rotation.y += delta * 0.24 * speedScalar.current;
+      frameGroupRef.current.scale.setScalar(nextScale);
     }
   });
 
@@ -187,153 +378,135 @@ export function KineticSculpture({
 
   return (
     <group position={position}>
-      {/* Sleek architectural museum pedestal plinth */}
+      {/* Sleek Minimalist Rose-Marble Architectural Pedestal Plinth */}
       <group position={[0, 0, 0]}>
-        <mesh position={[0, 0.28, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.05, 1.18, 0.56, 48]} />
-          <meshStandardMaterial color="#210E26" roughness={0.55} metalness={0.35} />
+        {/* Recessed dark-bronze shadow plinth toe-kick */}
+        <mesh position={[0, 0.03, 0]} receiveShadow>
+          <boxGeometry args={[1.38, 0.06, 0.78]} />
+          <meshStandardMaterial color="#834960" roughness={0.65} metalness={0.35} />
         </mesh>
-        {/* Brushed rose-gold plinth inlay ring */}
-        <mesh position={[0, 0.57, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.04, 0.022, 16, 64]} />
-          <meshStandardMaterial
-            color="#FDA4AF"
-            emissive="#F472B6"
-            emissiveIntensity={0.45}
-            metalness={0.88}
-            roughness={0.22}
+
+        {/* Main honed rose-marble pedestal column */}
+        <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.44, 1.0, 0.84]} />
+          <meshPhysicalMaterial
+            map={marbleTexture}
+            roughness={0.28}
+            metalness={0.04}
+            clearcoat={0.55}
+            clearcoatRoughness={0.22}
           />
         </mesh>
-        {/* Plinth base shadow ring */}
-        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.18, 1.48, 48]} />
-          <meshBasicMaterial color="#F472B6" transparent opacity={0.14} />
+
+        {/* Brushed rose-champagne top trim plate */}
+        <mesh position={[0, 1.08, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.48, 0.04, 0.88]} />
+          <meshStandardMaterial color="#E5B8C9" metalness={0.78} roughness={0.24} />
         </mesh>
       </group>
 
-      {/* Levitating Crystalline Rose-Glass & Brushed-Metal Kinetic Sculpture */}
+      {/* Framed Floating Glass Gallery Screen / Art Canvas */}
       <group
-        ref={sculptureGroupRef}
-        position={[0, 1.92, 0]}
+        ref={frameGroupRef}
+        position={[0, 2.28, 0]}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       >
-        {/* Outer translucent rose-glass crystal */}
-        <mesh ref={outerCrystalRef} castShadow>
-          {renderCoreGeometry(activeProject?.landmark ?? null)}
-          <meshPhysicalMaterial
-            ref={crystalMatRef}
-            color="#F472B6"
-            emissive="#F472B6"
-            emissiveIntensity={0.24}
-            roughness={0.08}
-            metalness={0.12}
-            clearcoat={1}
-            clearcoatRoughness={0.06}
-            reflectivity={1}
-            ior={1.48}
+        {/* Brushed rose-champagne architectural bezel frame */}
+        <mesh castShadow receiveShadow>
+          <boxGeometry args={[1.92, 2.38, 0.085]} />
+          <meshStandardMaterial
+            color="#E2B2C4"
+            metalness={0.82}
+            roughness={0.22}
+          />
+        </mesh>
+
+        {/* Inner dark-plum matte recess */}
+        <mesh position={[0, 0, 0.025]}>
+          <boxGeometry args={[1.82, 2.28, 0.05]} />
+          <meshStandardMaterial color="#2D1229" roughness={0.8} />
+        </mesh>
+
+        {/* Live Generative Rose-Quartz Shader Art Plane */}
+        <mesh position={[0, 0, 0.052]}>
+          <planeGeometry args={[1.76, 2.22]} />
+          <shaderMaterial
+            ref={shaderMatRef}
+            uniforms={shaderUniforms}
+            vertexShader={`
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `}
+            fragmentShader={`
+              uniform float uTime;
+              uniform float uSeed;
+              uniform vec3 uColorA;
+              uniform vec3 uColorB;
+              uniform vec3 uColorC;
+              varying vec2 vUv;
+
+              void main() {
+                vec2 p = vUv * 2.0 - 1.0;
+                float t = uTime * 0.45 + uSeed;
+                float wave1 = sin(p.x * 2.6 + t + sin(p.y * 2.2 - t * 0.7));
+                float wave2 = cos(p.y * 3.1 - t * 0.8 + cos(p.x * 1.9 + t * 0.5));
+                float flow = 0.5 + 0.25 * wave1 + 0.25 * wave2;
+                float glow = smoothstep(1.25, 0.1, length(p - vec2(0.22 * sin(t), 0.22 * cos(t * 0.8))));
+
+                vec3 base = mix(uColorC, uColorA, smoothstep(0.15, 0.85, flow));
+                vec3 col = mix(base, uColorB, glow * 0.65);
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `}
+          />
+        </mesh>
+
+        {/* Double-buffered Crisp Typography Overlay A & B for smooth crossfading */}
+        <mesh position={[0, 0, 0.056]}>
+          <planeGeometry args={[1.76, 2.22]} />
+          <meshBasicMaterial
+            ref={matARef}
+            map={bufferState.texA}
             transparent
-            opacity={0.78}
+            opacity={1}
+          />
+        </mesh>
+        <mesh position={[0, 0, 0.058]}>
+          <planeGeometry args={[1.76, 2.22]} />
+          <meshBasicMaterial
+            ref={matBRef}
+            map={bufferState.texB}
+            transparent
+            opacity={0}
           />
         </mesh>
 
-        {/* Inner brushed-metal wireframe armature */}
-        <mesh ref={innerCoreRef} scale={0.56}>
-          <icosahedronGeometry args={[0.82, 0]} />
-          <meshStandardMaterial
-            ref={innerMatRef}
-            color="#FCE7F3"
-            emissive="#FDA4AF"
-            emissiveIntensity={0.75}
-            metalness={0.92}
-            roughness={0.18}
-            wireframe
+        {/* Clear protective glass pane with subtle gallery reflection */}
+        <mesh position={[0, 0, 0.064]}>
+          <planeGeometry args={[1.82, 2.28]} />
+          <meshPhysicalMaterial
+            color="#FFFFFF"
+            roughness={0.05}
+            metalness={0.05}
+            clearcoat={1}
+            clearcoatRoughness={0.04}
+            reflectivity={0.95}
+            transparent
+            opacity={0.14}
           />
         </mesh>
 
-        {/* Inner warm rose-pearl heart */}
-        <mesh scale={0.24}>
-          <octahedronGeometry args={[0.85, 0]} />
-          <meshStandardMaterial
-            color="#FFF1F2"
-            emissive="#FDA4AF"
-            emissiveIntensity={1.6}
-            metalness={0.5}
-            roughness={0.15}
-          />
-        </mesh>
-
-        {/* Orbiting Glass Ring 1 */}
-        <group ref={ring1Ref} rotation={[Math.PI / 2.7, 0.25, 0]}>
-          <mesh>
-            <torusGeometry args={[1.38, 0.024, 18, 96]} />
-            <meshPhysicalMaterial
-              color="#FDA4AF"
-              emissive="#F472B6"
-              emissiveIntensity={0.35}
-              metalness={0.65}
-              roughness={0.14}
-              clearcoat={1}
-              transparent
-              opacity={0.85}
-            />
-          </mesh>
-          <mesh position={[1.38, 0, 0]}>
-            <octahedronGeometry args={[0.075, 0]} />
-            <meshStandardMaterial
-              color="#FFF1F2"
-              emissive="#F472B6"
-              emissiveIntensity={1.3}
-            />
-          </mesh>
-        </group>
-
-        {/* Orbiting Brushed-Metal Ring 2 */}
-        <group ref={ring2Ref} rotation={[-Math.PI / 3.2, 0.45, 0]}>
-          <mesh>
-            <torusGeometry args={[1.64, 0.016, 16, 96]} />
-            <meshStandardMaterial
-              color="#E2C2D4"
-              emissive="#FDA4AF"
-              emissiveIntensity={0.22}
-              metalness={0.92}
-              roughness={0.22}
-            />
-          </mesh>
-          <mesh position={[-1.64, 0, 0]}>
-            <sphereGeometry args={[0.055, 12, 12]} />
-            <meshStandardMaterial
-              color="#FDE68A"
-              emissive="#F0C48A"
-              emissiveIntensity={1.2}
-            />
-          </mesh>
-        </group>
-
-        {/* Orbiting Delicate Rose-Glass Ring 3 */}
-        <group ref={ring3Ref} rotation={[0.5, 0.9, 0.3]}>
-          <mesh>
-            <torusGeometry args={[1.92, 0.012, 14, 96]} />
-            <meshPhysicalMaterial
-              color="#FBCFE8"
-              emissive="#F472B6"
-              emissiveIntensity={0.28}
-              roughness={0.1}
-              metalness={0.35}
-              transparent
-              opacity={0.58}
-            />
-          </mesh>
-        </group>
-
-        {/* Local sculptural glow */}
+        {/* Subtle warm rose backlight halo behind frame */}
         <pointLight
-          ref={rimLightRef}
-          color="#F472B6"
-          intensity={2.4}
-          distance={7}
-          decay={2}
+          color={activeProject?.accentHex ?? '#F472B6'}
+          intensity={hovered || isSelected ? 1.8 : 1.1}
+          distance={4.5}
+          position={[0, 0, -0.35]}
         />
       </group>
     </group>

@@ -62,7 +62,7 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
 
   useEffect(() => {
-    const theme = viewMode === '3d' ? 'dark' : isDark ? 'dark' : 'light';
+    const theme = viewMode === '3d' ? 'light' : isDark ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
   }, [isDark, viewMode]);
 
@@ -109,7 +109,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#1A0B1E] text-portfolio-text selection:bg-portfolio-pink-strong selection:text-white">
+    <div className="relative min-h-screen w-full bg-[#FDF2F8] text-[#2D0A1E] selection:bg-[#9D174D] selection:text-white">
       {viewMode === '2d' && (
         <Navbar
           viewMode={viewMode}

@@ -239,17 +239,17 @@ function SunlitAlabasterRoom() {
           <meshStandardMaterial color="#FFF1F2" roughness={0.65} />
         </mesh>
 
-        {/* Crisp Architectural Window Mullions casting diagonal shadows */}
+        {/* Delicate thin off-white / soft-champagne architectural window mullions */}
         {[-1.55, -0.5, 0.55].map((mz) => (
           <mesh key={mz} position={[-0.02, 3.38, mz]} castShadow>
-            <boxGeometry args={[0.1, 5.25, 0.1]} />
-            <meshStandardMaterial color="#D9A7BA" roughness={0.45} metalness={0.35} />
+            <boxGeometry args={[0.032, 5.25, 0.032]} />
+            <meshStandardMaterial color="#F8F1EB" roughness={0.35} metalness={0.18} />
           </mesh>
         ))}
         {[2.25, 4.15].map((my) => (
           <mesh key={my} position={[-0.02, my, -0.5]} castShadow>
-            <boxGeometry args={[0.1, 0.1, 3.5]} />
-            <meshStandardMaterial color="#D9A7BA" roughness={0.45} metalness={0.35} />
+            <boxGeometry args={[0.032, 0.032, 3.5]} />
+            <meshStandardMaterial color="#F8F1EB" roughness={0.35} metalness={0.18} />
           </mesh>
         ))}
 
@@ -387,10 +387,10 @@ export function Scene(props: SceneProps) {
         <StudioContent {...props} />
       </Canvas>
 
-      {/* Subtle soft frosted gradient behind the left-side editorial column & footer for crisp readability */}
+      {/* Subtle soft frosted blush-cream gradient behind the left-side editorial column & footer */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-y-0 left-0 w-full sm:w-[62%] md:w-[54%] bg-gradient-to-r from-[#240C20]/86 via-[#2C1027]/64 to-transparent backdrop-blur-[5px]"
+        className="pointer-events-none fixed inset-y-0 left-0 w-full sm:w-[62%] md:w-[54%] bg-gradient-to-r from-[#FDF2F8]/90 via-[#FCE7F3]/62 to-transparent backdrop-blur-[4px]"
         style={{
           WebkitMaskImage:
             'linear-gradient(90deg, #000 0%, #000 58%, transparent 100%)',
@@ -400,7 +400,7 @@ export function Scene(props: SceneProps) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#240C20]/70 via-[#240C20]/25 to-transparent"
+        className="pointer-events-none fixed inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#FDF2F8]/80 via-[#FCE7F3]/35 to-transparent"
       />
     </div>
   );

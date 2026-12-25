@@ -76,7 +76,7 @@ export function FallbackGrid({
               Hi, I&apos;m {PROFILE.name}
             </h1>
             <p className="mt-2 font-mono text-base font-medium text-portfolio-pink-strong sm:text-lg">
-              {PROFILE.roleTitle} · M.Tech Computer Science
+              {PROFILE.roleTitle} · {PROFILE.location}
             </p>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-portfolio-text-dim">
               {PROFILE.lede}

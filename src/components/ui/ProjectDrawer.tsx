@@ -37,37 +37,33 @@ export function ProjectDrawer({
     <AnimatePresence>
       {project && (
         <motion.aside
-          key="project-drawer"
-          initial={{ x: '105%', opacity: 0 }}
+          key={project.id}
+          initial={{ x: -24, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: '105%', opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 310, damping: 32 }}
+          exit={{ x: -24, opacity: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           aria-label={project.title}
-          className="fixed top-20 right-3 bottom-3 z-50 flex w-[calc(100vw-1.5rem)] max-w-md flex-col overflow-hidden rounded-3xl glass-panel-strong sm:top-24 sm:right-6 sm:bottom-6"
+          className="fixed top-24 left-4 right-4 bottom-20 z-40 flex max-w-xl flex-col overflow-hidden rounded-2xl border border-[#FBCFE8]/18 bg-[#1F0D24]/82 text-[#FBE9F0] shadow-2xl backdrop-blur-xl sm:top-28 sm:left-10 sm:right-auto sm:bottom-20 sm:w-[490px]"
         >
-          {/* Accent top shimmer bar */}
+          {/* Rose accent line */}
           <div
-            className="h-1.5 w-full shrink-0"
+            className="h-[2px] w-full shrink-0"
             style={{
-              background: `linear-gradient(90deg, ${project.accentHex}, #C9AFDA, #F0C48A)`,
+              background: `linear-gradient(90deg, ${project.accentHex}, #FDA4AF, transparent)`,
             }}
           />
 
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-portfolio-line px-6 py-5">
+          <div className="flex items-start justify-between gap-4 border-b border-[#FBCFE8]/12 px-6 py-5">
             <div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="inline-flex h-6 min-w-[26px] items-center justify-center rounded-lg px-1.5 font-mono text-[11px] font-bold text-white"
-                  style={{ backgroundColor: project.accentHex }}
-                >
-                  {project.code}
+              <div className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.18em]">
+                <span className="text-[#F472B6]">
+                  {String(currentIndex + 1).padStart(2, '0')}
                 </span>
-                <span className="rounded-full border border-portfolio-line bg-portfolio-surface-2 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-portfolio-pink-strong">
-                  {project.category}
-                </span>
+                <span className="text-[#FDA4AF]/40">//</span>
+                <span className="text-[#FDA4AF]">{project.category}</span>
               </div>
-              <h2 className="mt-2.5 font-serif text-2xl font-bold leading-snug text-portfolio-text">
+              <h2 className="mt-2 font-sans text-xl font-bold tracking-tight text-[#FFF1F2] sm:text-2xl">
                 {project.title}
               </h2>
             </div>
@@ -79,50 +75,48 @@ export function ProjectDrawer({
                 onClose();
               }}
               aria-label="Close project details"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-portfolio-line bg-portfolio-surface/80 text-portfolio-text-dim transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#FBCFE8]/18 bg-[#2A1330]/75 text-[#D3A8BC] transition hover:border-[#F472B6] hover:text-[#FFF1F2]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          {/* Scrollable body */}
-          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-            <div>
-              <p className="text-sm leading-relaxed text-portfolio-text/90">
-                {project.summary}
-              </p>
-            </div>
+          {/* Scrollable Details */}
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <p className="text-sm leading-relaxed text-[#FBE9F0]/90">
+              {project.summary}
+            </p>
 
             <div>
-              <div className="mb-2.5 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-portfolio-pink-strong">
-                <Layers className="h-3.5 w-3.5" />
+              <div className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FDA4AF]">
+                <Layers className="h-3.5 w-3.5 text-[#F472B6]" />
                 <span>Architecture Highlights</span>
               </div>
-              <ul className="space-y-2.5">
+              <ul className="space-y-2">
                 {project.architectureHighlights.map((point) => (
                   <li
                     key={point}
-                    className="flex items-start gap-2.5 rounded-2xl border border-portfolio-line bg-portfolio-surface/65 p-3 text-xs leading-relaxed text-portfolio-text-dim"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#FBCFE8]/10 bg-[#27112D]/65 px-3.5 py-2.5 text-xs leading-relaxed text-[#E9D5E1]"
                   >
                     <span
                       className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
                       style={{ backgroundColor: project.accentHex }}
                     />
-                    <span className="text-portfolio-text/90">{point}</span>
+                    <span>{point}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
             <div>
-              <div className="mb-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-portfolio-pink-strong">
+              <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FDA4AF]">
                 Tech Stack
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {project.techStack.map((tech) => (
                   <span
                     key={tech}
-                    className="rounded-lg border border-portfolio-line bg-portfolio-surface-2 px-2.5 py-1 font-mono text-xs font-medium text-portfolio-text"
+                    className="rounded-md border border-[#FBCFE8]/15 bg-[#2C1432]/85 px-2.5 py-1 font-mono text-[11px] text-[#FCE7F3]"
                   >
                     {tech}
                   </span>
@@ -131,39 +125,37 @@ export function ProjectDrawer({
             </div>
           </div>
 
-          {/* Footer CTA + Node switcher */}
-          <div className="border-t border-portfolio-line bg-portfolio-surface/55 px-6 py-4 space-y-3">
+          {/* GitHub CTA + Prev / Next Navigation */}
+          <div className="border-t border-[#FBCFE8]/12 bg-[#180A1D]/70 px-6 py-4 space-y-3">
             <a
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => soundEngine.playClick()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-portfolio-pink-strong px-4 py-3 text-sm font-bold text-white shadow-rose-sm transition hover:-translate-y-0.5 hover:opacity-95"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F472B6] px-4 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1A0B1E] transition hover:bg-[#FDA4AF]"
             >
               <Github className="h-4 w-4" />
               <span>View Code on GitHub</span>
-              <ExternalLink className="h-3.5 w-3.5 opacity-85" />
+              <ExternalLink className="h-3.5 w-3.5" />
             </a>
 
-            <div className="flex items-center justify-between text-xs text-portfolio-text-dim">
+            <div className="flex items-center justify-between pt-0.5 font-mono text-[11px] text-[#D3A8BC]">
               <button
                 type="button"
                 onClick={() => handleStep(-1)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono transition hover:bg-portfolio-surface-2 hover:text-portfolio-pink-strong"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition hover:bg-[#F472B6]/15 hover:text-[#FFF1F2]"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Prev node</span>
+                <ArrowLeft className="h-3.5 w-3.5 text-[#F472B6]" />
+                <span>Previous project</span>
               </button>
-              <span className="font-mono text-[11px]">
-                {currentIndex + 1} / {PROJECTS.length}
-              </span>
+
               <button
                 type="button"
                 onClick={() => handleStep(1)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono transition hover:bg-portfolio-surface-2 hover:text-portfolio-pink-strong"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition hover:bg-[#F472B6]/15 hover:text-[#FFF1F2]"
               >
-                <span>Next node</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>Next project</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#F472B6]" />
               </button>
             </div>
           </div>

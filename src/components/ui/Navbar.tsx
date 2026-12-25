@@ -59,7 +59,7 @@ export function Navbar({
               {PROFILE.name}
             </div>
             <div className="font-mono text-[11px] font-medium text-portfolio-pink-strong">
-              {PROFILE.roleTitle}
+              {PROFILE.roleTitle} · {PROFILE.location}
             </div>
           </div>
         </button>
@@ -107,7 +107,7 @@ export function Navbar({
             className="inline-flex items-center gap-1.5 rounded-xl border border-portfolio-line bg-portfolio-surface/75 px-3 py-2 text-xs font-semibold text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
           >
             <Mail className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Contact</span>
+            <span className="hidden sm:inline">About</span>
           </button>
 
           <button
@@ -121,12 +121,12 @@ export function Navbar({
             {viewMode === '3d' ? (
               <>
                 <List className="h-3.5 w-3.5 text-portfolio-pink-strong" />
-                <span>2D List View</span>
+                <span>2D Archive</span>
               </>
             ) : (
               <>
                 <Compass className="h-3.5 w-3.5 text-portfolio-pink-strong" />
-                <span>3D Island World</span>
+                <span>3D Studio</span>
               </>
             )}
           </button>
@@ -137,8 +137,7 @@ export function Navbar({
               soundEngine.playClick();
               onToggleTheme();
             }}
-            aria-label={isDark ? 'Switch to Sunlit Blush theme' : 'Switch to Sunset Berry theme'}
-            title={isDark ? 'Switch to Sunlit Blush theme' : 'Switch to Sunset Berry theme'}
+            aria-label={isDark ? 'Switch to Blush Light theme' : 'Switch to Berry Dark theme'}
             className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-portfolio-line bg-portfolio-surface/75 text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
           >
             {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}

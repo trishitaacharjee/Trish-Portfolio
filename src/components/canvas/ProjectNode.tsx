@@ -1,493 +1,180 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { IslandLandmark, ProjectItem } from '../../data/portfolioData';
 import { soundEngine } from '../../utils/sound';
 
-export interface IslandLayout {
-  position: [number, number, number];
-  scale: number;
-  rotationY: number;
-}
-
-const ORGANIC_ARCHIPELAGO_LAYOUT: Record<string, IslandLayout> = {
-  'medical-image-segmentation': {
-    position: [1.8, 0, -12.6],
-    scale: 1.95,
-    rotationY: 0.35,
-  },
-  'ai-evaluation-pipeline': {
-    position: [9.8, 0, -7.8],
-    scale: 1.8,
-    rotationY: 1.1,
-  },
-  'local-ai-support-rag': {
-    position: [17.2, 0, -2.4],
-    scale: 1.72,
-    rotationY: 2.2,
-  },
-  'aegisvault-ai': {
-    position: [12.5, 0, 7.8],
-    scale: 1.92,
-    rotationY: 0.7,
-  },
-  'sentinelops-autopilot': {
-    position: [4.6, 0, 14.8],
-    scale: 1.84,
-    rotationY: -0.6,
-  },
-  'stratagate-ai-gateway': {
-    position: [-5.2, 0, 11.4],
-    scale: 1.78,
-    rotationY: 1.5,
-  },
-  'insightsql-agent': {
-    position: [-14.6, 0, 7.4],
-    scale: 1.86,
-    rotationY: -1.4,
-  },
-  'cloud-cost-comparison': {
-    position: [-14.2, 0, -0.8],
-    scale: 1.74,
-    rotationY: 0.9,
-  },
-  'athena-agent': {
-    position: [-8.5, 0, -7.2],
-    scale: 1.76,
-    rotationY: -0.35,
-  },
-};
-
-export function getIslandLayout(project: ProjectItem): IslandLayout {
-  return (
-    ORGANIC_ARCHIPELAGO_LAYOUT[project.id] ?? {
-      position: project.position,
-      scale: 1.8,
-      rotationY: 0,
-    }
-  );
-}
-
-interface ProjectNodeProps {
-  project: ProjectItem;
-  index: number;
+interface KineticSculptureProps {
+  activeProject: ProjectItem | null;
+  activeIndex: number;
   isSelected: boolean;
-  isHovered: boolean;
-  isDimmed: boolean;
-  onHover: (id: string | null) => void;
-  onSelect: (project: ProjectItem) => void;
+  position?: [number, number, number];
+  onSculptureClick: () => void;
 }
 
-interface BlossomTreeProps {
-  position: [number, number, number];
-  scale?: number;
-  phase?: number;
-  primaryCanopy?: string;
-  secondaryCanopy?: string;
-}
-
-export function BlossomTree({
-  position,
-  scale = 1,
-  phase = 0,
-  primaryCanopy = '#F472B6',
-  secondaryCanopy = '#FBCFE8',
-}: BlossomTreeProps) {
-  const crownRef = useRef<THREE.Group>(null);
-
-  useFrame((state) => {
-    if (crownRef.current) {
-      const t = state.clock.getElapsedTime();
-      crownRef.current.rotation.z = Math.sin(t * 1.45 + phase) * 0.065;
-      crownRef.current.rotation.x = Math.cos(t * 1.15 + phase) * 0.04;
-    }
-  });
-
-  return (
-    <group position={position} scale={scale}>
-      {/* Rich plum-bark trunk */}
-      <mesh position={[0, 0.28, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.08, 0.56, 7]} />
-        <meshStandardMaterial color="#5C2D3D" roughness={0.85} />
-      </mesh>
-      {/* Vibrant swaying cherry-blossom canopy */}
-      <group ref={crownRef} position={[0, 0.62, 0]}>
-        <mesh position={[0, 0.09, 0]} castShadow>
-          <dodecahedronGeometry args={[0.31, 0]} />
-          <meshStandardMaterial color={primaryCanopy} roughness={0.68} flatShading />
-        </mesh>
-        <mesh position={[0.17, -0.02, 0.1]} castShadow>
-          <dodecahedronGeometry args={[0.23, 0]} />
-          <meshStandardMaterial color={secondaryCanopy} roughness={0.68} flatShading />
-        </mesh>
-        <mesh position={[-0.16, 0.02, -0.09]} castShadow>
-          <dodecahedronGeometry args={[0.22, 0]} />
-          <meshStandardMaterial color="#F472B6" roughness={0.68} flatShading />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-interface LandmarkProps {
-  landmark: IslandLandmark;
-  accentHex: string;
-  active: boolean;
-  index: number;
-}
-
-function IslandLandmarkMesh({ landmark, accentHex, active, index }: LandmarkProps) {
-  const spinRef = useRef<THREE.Group>(null);
-  const bobRef = useRef<THREE.Group>(null);
-  const secondaryRef = useRef<THREE.Mesh>(null);
-
-  useFrame((state, delta) => {
-    const t = state.clock.getElapsedTime();
-    if (bobRef.current) {
-      bobRef.current.position.y = Math.sin(t * 1.8 + index) * 0.06;
-    }
-    if (spinRef.current) {
-      spinRef.current.rotation.y += delta * (active ? 1.35 : 0.55);
-    }
-    if (secondaryRef.current) {
-      secondaryRef.current.rotation.z += delta * (active ? 2.2 : 0.9);
-    }
-  });
-
-  const glowIntensity = active ? 1.25 : 0.55;
-
+function renderCoreGeometry(landmark: IslandLandmark | null) {
   switch (landmark) {
-    case 'lighthouse':
-      return (
-        <group position={[0, 0.52, 0]}>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.24, 0.95, 8]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.42} />
-          </mesh>
-          <mesh position={[0, 0.52, 0]}>
-            <cylinderGeometry args={[0.175, 0.2, 0.2, 8]} />
-            <meshStandardMaterial color="#F43F5E" roughness={0.45} />
-          </mesh>
-          <group ref={spinRef} position={[0, 0.98, 0]}>
-            <mesh>
-              <cylinderGeometry args={[0.12, 0.12, 0.18, 8]} />
-              <meshStandardMaterial
-                color="#FDE68A"
-                emissive="#FBBF24"
-                emissiveIntensity={active ? 1.8 : 1.0}
-              />
-            </mesh>
-            <mesh position={[0.45, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-              <coneGeometry args={[0.19, 0.8, 12, 1, true]} />
-              <meshBasicMaterial
-                color="#FDE68A"
-                transparent
-                opacity={active ? 0.38 : 0.2}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-          </group>
-          <mesh position={[0, 1.15, 0]} castShadow>
-            <coneGeometry args={[0.19, 0.22, 8]} />
-            <meshStandardMaterial color="#BE123C" roughness={0.45} />
-          </mesh>
-        </group>
-      );
-
     case 'beacon':
-      return (
-        <group position={[0, 0.55, 0]}>
-          <mesh position={[0, 0.22, 0]} castShadow>
-            <cylinderGeometry args={[0.18, 0.28, 0.45, 6]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.4} />
-          </mesh>
-          <group ref={bobRef} position={[0, 0.72, 0]}>
-            <group ref={spinRef}>
-              <mesh castShadow>
-                <octahedronGeometry args={[0.25, 0]} />
-                <meshStandardMaterial
-                  color="#F472B6"
-                  emissive={accentHex}
-                  emissiveIntensity={glowIntensity}
-                  roughness={0.2}
-                  metalness={0.4}
-                />
-              </mesh>
-              <mesh rotation={[Math.PI / 3, 0.4, 0]}>
-                <torusGeometry args={[0.38, 0.028, 10, 36]} />
-                <meshStandardMaterial
-                  color="#FBBF24"
-                  emissive="#F59E0B"
-                  emissiveIntensity={0.55}
-                  metalness={0.75}
-                  roughness={0.22}
-                />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      );
-
+      return <octahedronGeometry args={[0.88, 0]} />;
     case 'dome':
-      return (
-        <group position={[0, 0.48, 0]}>
-          <mesh position={[0, 0.16, 0]} castShadow>
-            <cylinderGeometry args={[0.42, 0.46, 0.3, 12]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.48} />
-          </mesh>
-          <mesh position={[0, 0.34, 0]} castShadow>
-            <sphereGeometry args={[0.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial
-              color="#F472B6"
-              emissive="#E11D48"
-              emissiveIntensity={active ? 0.5 : 0.2}
-              roughness={0.32}
-            />
-          </mesh>
-          <group ref={spinRef} position={[0, 0.78, 0]}>
-            <mesh>
-              <icosahedronGeometry args={[0.14, 0]} />
-              <meshStandardMaterial
-                color="#FDE68A"
-                emissive="#FBBF24"
-                emissiveIntensity={glowIntensity}
-              />
-            </mesh>
-          </group>
-        </group>
-      );
-
+      return <icosahedronGeometry args={[0.86, 0]} />;
     case 'tower':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[0, 0.38, 0]} castShadow>
-            <cylinderGeometry args={[0.18, 0.28, 0.76, 6]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.35} metalness={0.2} />
-          </mesh>
-          <group ref={spinRef} position={[0, 0.9, 0]}>
-            <mesh castShadow>
-              <dodecahedronGeometry args={[0.24, 0]} />
-              <meshStandardMaterial
-                color="#EC4899"
-                emissive="#F472B6"
-                emissiveIntensity={glowIntensity}
-                roughness={0.2}
-                metalness={0.45}
-              />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.36, 0.025, 10, 32]} />
-              <meshStandardMaterial color="#FDE68A" metalness={0.7} roughness={0.2} />
-            </mesh>
-          </group>
-        </group>
-      );
-
+      return <dodecahedronGeometry args={[0.84, 0]} />;
     case 'radar':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[0, 0.24, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.24, 0.5, 8]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.45} />
-          </mesh>
-          <group ref={spinRef} position={[0, 0.62, 0]}>
-            <mesh rotation={[Math.PI / 4, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.36, 0.06, 0.16, 12]} />
-              <meshStandardMaterial color="#FBCFE8" roughness={0.3} metalness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.16, 0.14]}>
-              <sphereGeometry args={[0.08, 10, 10]} />
-              <meshStandardMaterial
-                color="#FDE68A"
-                emissive="#F59E0B"
-                emissiveIntensity={active ? 1.5 : 0.85}
-              />
-            </mesh>
-          </group>
-        </group>
-      );
-
+      return <torusKnotGeometry args={[0.56, 0.19, 110, 18]} />;
     case 'portal':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[-0.28, 0.34, 0]} castShadow>
-            <boxGeometry args={[0.12, 0.7, 0.12]} />
-            <meshStandardMaterial color="#E11D48" roughness={0.42} />
-          </mesh>
-          <mesh position={[0.28, 0.34, 0]} castShadow>
-            <boxGeometry args={[0.12, 0.7, 0.12]} />
-            <meshStandardMaterial color="#E11D48" roughness={0.42} />
-          </mesh>
-          <mesh position={[0, 0.72, 0]} castShadow>
-            <boxGeometry args={[0.84, 0.12, 0.16]} />
-            <meshStandardMaterial color="#BE123C" roughness={0.4} />
-          </mesh>
-          <group ref={bobRef} position={[0, 0.36, 0]}>
-            <group ref={spinRef}>
-              <mesh>
-                <torusGeometry args={[0.18, 0.036, 10, 28]} />
-                <meshStandardMaterial
-                  color="#FDE68A"
-                  emissive="#FBBF24"
-                  emissiveIntensity={glowIntensity}
-                />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      );
-
+      return <torusGeometry args={[0.68, 0.22, 24, 64]} />;
+    case 'lighthouse':
+      return <octahedronGeometry args={[0.92, 1]} />;
     case 'windmill':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[0, 0.36, 0]} castShadow>
-            <cylinderGeometry args={[0.16, 0.28, 0.74, 8]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.48} />
-          </mesh>
-          <mesh position={[0, 0.8, 0]} castShadow>
-            <coneGeometry args={[0.22, 0.24, 8]} />
-            <meshStandardMaterial color="#F59E0B" roughness={0.42} />
-          </mesh>
-          <mesh ref={secondaryRef} position={[0, 0.62, 0.21]}>
-            <group>
-              {[0, Math.PI / 2].map((rot) => (
-                <mesh key={rot} rotation={[0, 0, rot]} castShadow>
-                  <boxGeometry args={[0.88, 0.09, 0.03]} />
-                  <meshStandardMaterial color="#FBCFE8" roughness={0.35} />
-                </mesh>
-              ))}
-            </group>
-          </mesh>
-        </group>
-      );
-
+      return <boxGeometry args={[1.05, 1.05, 1.05]} />;
     case 'compass':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[0, 0.14, 0]} castShadow>
-            <cylinderGeometry args={[0.3, 0.34, 0.26, 8]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.45} />
-          </mesh>
-          <group ref={bobRef} position={[0, 0.56, 0]}>
-            <group ref={spinRef}>
-              <mesh>
-                <torusGeometry args={[0.3, 0.032, 10, 32]} />
-                <meshStandardMaterial color="#FBBF24" metalness={0.75} roughness={0.22} />
-              </mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.24, 0.025, 10, 32]} />
-                <meshStandardMaterial color="#F472B6" metalness={0.6} roughness={0.25} />
-              </mesh>
-              <mesh>
-                <octahedronGeometry args={[0.13, 0]} />
-                <meshStandardMaterial
-                  color="#FBCFE8"
-                  emissive="#F472B6"
-                  emissiveIntensity={glowIntensity}
-                />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      );
-
+      return <tetrahedronGeometry args={[1.02, 0]} />;
     case 'holocube':
-      return (
-        <group position={[0, 0.5, 0]}>
-          <mesh position={[0, 0.14, 0]} castShadow>
-            <cylinderGeometry args={[0.26, 0.34, 0.26, 6]} />
-            <meshStandardMaterial color="#FFF1F2" roughness={0.45} />
-          </mesh>
-          <group ref={bobRef} position={[0, 0.56, 0]}>
-            <group ref={spinRef}>
-              <mesh castShadow>
-                <boxGeometry args={[0.32, 0.32, 0.32]} />
-                <meshStandardMaterial
-                  color="#F43F5E"
-                  emissive="#F472B6"
-                  emissiveIntensity={glowIntensity}
-                  transparent
-                  opacity={0.88}
-                  roughness={0.18}
-                />
-              </mesh>
-              <mesh rotation={[0.4, 0.4, 0.2]}>
-                <boxGeometry args={[0.42, 0.42, 0.42]} />
-                <meshStandardMaterial
-                  color="#FDE68A"
-                  wireframe
-                  emissive="#FBBF24"
-                  emissiveIntensity={0.7}
-                />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      );
+      return <icosahedronGeometry args={[0.88, 1]} />;
+    default:
+      return <octahedronGeometry args={[0.88, 0]} />;
   }
 }
 
-export function ProjectNode({
-  project,
-  index,
+export function KineticSculpture({
+  activeProject,
+  activeIndex,
   isSelected,
-  isHovered,
-  isDimmed,
-  onHover,
-  onSelect,
-}: ProjectNodeProps) {
-  const islandRef = useRef<THREE.Group>(null);
-  const foamInnerRef = useRef<THREE.Mesh>(null);
-  const foamOuterRef = useRef<THREE.Mesh>(null);
-  const [localHover, setLocalHover] = useState(false);
+  position = [1.45, 0, 0],
+  onSculptureClick,
+}: KineticSculptureProps) {
+  const sculptureGroupRef = useRef<THREE.Group>(null);
+  const outerCrystalRef = useRef<THREE.Mesh>(null);
+  const innerCoreRef = useRef<THREE.Mesh>(null);
+  const ring1Ref = useRef<THREE.Group>(null);
+  const ring2Ref = useRef<THREE.Group>(null);
+  const ring3Ref = useRef<THREE.Group>(null);
+  const crystalMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const innerMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rimLightRef = useRef<THREE.PointLight>(null);
 
-  const layout = getIslandLayout(project);
-  const active = isSelected || isHovered || localHover;
+  const [hovered, setHovered] = useState(false);
+
+  const targetColor = useMemo(() => {
+    const hex = activeProject?.accentHex ?? '#F472B6';
+    return new THREE.Color(hex);
+  }, [activeProject]);
+
+  const currentColor = useRef(new THREE.Color('#F472B6'));
+  const speedScalar = useRef(1);
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const hasActive = activeProject !== null;
 
-    if (islandRef.current) {
-      islandRef.current.position.y = Math.sin(t * 0.9 + index * 1.1) * 0.04;
-      const mult = isSelected ? 1.09 : active ? 1.04 : isDimmed ? 0.92 : 1.0;
-      const targetScale = layout.scale * mult;
-      const nextScale = THREE.MathUtils.lerp(
-        islandRef.current.scale.x,
-        targetScale,
-        Math.min(1, delta * 6)
+    // Smoothly interpolate glow color and kinetic velocity
+    currentColor.current.lerp(targetColor, Math.min(1, delta * 4.5));
+    const desiredSpeed = isSelected ? 1.85 : hasActive || hovered ? 1.45 : 0.75;
+    speedScalar.current = THREE.MathUtils.lerp(
+      speedScalar.current,
+      desiredSpeed,
+      Math.min(1, delta * 3.5)
+    );
+
+    if (crystalMatRef.current) {
+      crystalMatRef.current.color.copy(currentColor.current);
+      crystalMatRef.current.emissive.copy(currentColor.current);
+      crystalMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
+        crystalMatRef.current.emissiveIntensity,
+        isSelected ? 0.55 : hasActive || hovered ? 0.42 : 0.22,
+        Math.min(1, delta * 4)
       );
-      islandRef.current.scale.setScalar(nextScale);
     }
 
-    if (foamInnerRef.current) {
-      const pulse = layout.scale * (1 + Math.sin(t * 2.1 + index) * 0.035);
-      foamInnerRef.current.scale.set(pulse, pulse, 1);
+    if (innerMatRef.current) {
+      innerMatRef.current.emissive.copy(currentColor.current);
     }
-    if (foamOuterRef.current) {
-      const pulse2 = layout.scale * (1 + Math.cos(t * 1.8 + index) * 0.045);
-      foamOuterRef.current.scale.set(pulse2, pulse2, 1);
+
+    if (rimLightRef.current) {
+      rimLightRef.current.color.copy(currentColor.current);
+      rimLightRef.current.intensity = THREE.MathUtils.lerp(
+        rimLightRef.current.intensity,
+        isSelected ? 4.2 : hasActive || hovered ? 3.2 : 2.1,
+        Math.min(1, delta * 4)
+      );
+    }
+
+    // Levitation + scale response
+    if (sculptureGroupRef.current) {
+      const hoverLift = hasActive ? 0.14 : 0;
+      const targetY = 1.92 + hoverLift + Math.sin(t * 1.25) * 0.1;
+      sculptureGroupRef.current.position.y = THREE.MathUtils.lerp(
+        sculptureGroupRef.current.position.y,
+        targetY,
+        Math.min(1, delta * 4)
+      );
+
+      const targetScale = isSelected ? 1.12 : hovered ? 1.06 : 1.0;
+      const nextScale = THREE.MathUtils.lerp(
+        sculptureGroupRef.current.scale.x,
+        targetScale,
+        Math.min(1, delta * 5)
+      );
+      sculptureGroupRef.current.scale.setScalar(nextScale);
+    }
+
+    // Kinetic core rotation shifts smoothly by project index
+    const tiltBias = activeIndex >= 0 ? (activeIndex % 5) * 0.22 : 0;
+    if (outerCrystalRef.current) {
+      outerCrystalRef.current.rotation.y += delta * 0.42 * speedScalar.current;
+      outerCrystalRef.current.rotation.x = THREE.MathUtils.lerp(
+        outerCrystalRef.current.rotation.x,
+        0.24 + tiltBias + Math.sin(t * 0.6) * 0.12,
+        Math.min(1, delta * 3.5)
+      );
+    }
+
+    if (innerCoreRef.current) {
+      innerCoreRef.current.rotation.y -= delta * 0.65 * speedScalar.current;
+      innerCoreRef.current.rotation.z += delta * 0.35 * speedScalar.current;
+    }
+
+    // Orbiting brushed-metal & rose-glass rings
+    if (ring1Ref.current) {
+      ring1Ref.current.rotation.z += delta * 0.48 * speedScalar.current;
+      ring1Ref.current.rotation.x = THREE.MathUtils.lerp(
+        ring1Ref.current.rotation.x,
+        Math.PI / 2.7 + tiltBias * 0.35,
+        Math.min(1, delta * 3)
+      );
+    }
+    if (ring2Ref.current) {
+      ring2Ref.current.rotation.z -= delta * 0.38 * speedScalar.current;
+      ring2Ref.current.rotation.y = THREE.MathUtils.lerp(
+        ring2Ref.current.rotation.y,
+        0.45 - tiltBias * 0.25,
+        Math.min(1, delta * 3)
+      );
+    }
+    if (ring3Ref.current) {
+      ring3Ref.current.rotation.x += delta * 0.32 * speedScalar.current;
+      ring3Ref.current.rotation.y += delta * 0.24 * speedScalar.current;
     }
   });
 
   const handlePointerOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    const canPlayHover =
-      typeof navigator === 'undefined' ||
-      !('userActivation' in navigator) ||
-      navigator.userActivation.hasBeenActive;
-    if (!localHover && canPlayHover) {
+    if (
+      !hovered &&
+      (typeof navigator === 'undefined' ||
+        !('userActivation' in navigator) ||
+        navigator.userActivation.hasBeenActive)
+    ) {
       soundEngine.playHover();
     }
-    setLocalHover(true);
-    onHover(project.id);
+    setHovered(true);
     document.body.style.cursor = 'pointer';
   };
 
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    setLocalHover(false);
-    onHover(null);
+    setHovered(false);
     document.body.style.cursor = 'auto';
   };
 
@@ -495,164 +182,159 @@ export function ProjectNode({
     e.stopPropagation();
     soundEngine.playClick();
     soundEngine.playArrivalChime();
-    onSelect(project);
+    onSculptureClick();
   };
 
   return (
-    <group position={layout.position}>
-      {/* Crisp white animated shore-foam rings against the deep plum sea */}
-      <mesh
-        ref={foamInnerRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.04, 0]}
-        scale={layout.scale}
-      >
-        <ringGeometry args={[1.66, 1.86, 42]} />
-        <meshBasicMaterial
-          color="#FFFFFF"
-          transparent
-          opacity={active ? 0.96 : 0.82}
-        />
-      </mesh>
-      <mesh
-        ref={foamOuterRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.03, 0]}
-        scale={layout.scale}
-      >
-        <ringGeometry args={[1.95, 2.07, 42]} />
-        <meshBasicMaterial
-          color="#FBCFE8"
-          transparent
-          opacity={active ? 0.55 : 0.32}
-        />
-      </mesh>
+    <group position={position}>
+      {/* Sleek architectural museum pedestal plinth */}
+      <group position={[0, 0, 0]}>
+        <mesh position={[0, 0.28, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.05, 1.18, 0.56, 48]} />
+          <meshStandardMaterial color="#210E26" roughness={0.55} metalness={0.35} />
+        </mesh>
+        {/* Brushed rose-gold plinth inlay ring */}
+        <mesh position={[0, 0.57, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[1.04, 0.022, 16, 64]} />
+          <meshStandardMaterial
+            color="#FDA4AF"
+            emissive="#F472B6"
+            emissiveIntensity={0.45}
+            metalness={0.88}
+            roughness={0.22}
+          />
+        </mesh>
+        {/* Plinth base shadow ring */}
+        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[1.18, 1.48, 48]} />
+          <meshBasicMaterial color="#F472B6" transparent opacity={0.14} />
+        </mesh>
+      </group>
 
+      {/* Levitating Crystalline Rose-Glass & Brushed-Metal Kinetic Sculpture */}
       <group
-        ref={islandRef}
-        scale={layout.scale}
-        rotation={[0, layout.rotationY, 0]}
+        ref={sculptureGroupRef}
+        position={[0, 1.92, 0]}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       >
-        {/* Warm cream-sand beach (#FFF1F2) */}
-        <mesh position={[0, 0.1, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.54, 1.74, 0.25, 16]} />
-          <meshStandardMaterial color="#FFF1F2" roughness={0.85} flatShading />
+        {/* Outer translucent rose-glass crystal */}
+        <mesh ref={outerCrystalRef} castShadow>
+          {renderCoreGeometry(activeProject?.landmark ?? null)}
+          <meshPhysicalMaterial
+            ref={crystalMatRef}
+            color="#F472B6"
+            emissive="#F472B6"
+            emissiveIntensity={0.24}
+            roughness={0.08}
+            metalness={0.12}
+            clearcoat={1}
+            clearcoatRoughness={0.06}
+            reflectivity={1}
+            ior={1.48}
+            transparent
+            opacity={0.78}
+          />
         </mesh>
 
-        {/* Soft rose-terracotta meadow terrace 1 (#FB7185) */}
-        <mesh position={[0, 0.29, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.22, 1.44, 0.24, 14]} />
+        {/* Inner brushed-metal wireframe armature */}
+        <mesh ref={innerCoreRef} scale={0.56}>
+          <icosahedronGeometry args={[0.82, 0]} />
           <meshStandardMaterial
-            color={active ? '#F43F5E' : '#FB7185'}
-            roughness={0.76}
-            flatShading
+            ref={innerMatRef}
+            color="#FCE7F3"
+            emissive="#FDA4AF"
+            emissiveIntensity={0.75}
+            metalness={0.92}
+            roughness={0.18}
+            wireframe
           />
         </mesh>
 
-        {/* Soft rose-terracotta upper plateau (#F43F5E) */}
-        <mesh position={[0, 0.45, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[0.8, 1.06, 0.2, 12]} />
+        {/* Inner warm rose-pearl heart */}
+        <mesh scale={0.24}>
+          <octahedronGeometry args={[0.85, 0]} />
           <meshStandardMaterial
-            color={active ? '#E11D48' : '#F43F5E'}
-            roughness={0.72}
-            flatShading
+            color="#FFF1F2"
+            emissive="#FDA4AF"
+            emissiveIntensity={1.6}
+            metalness={0.5}
+            roughness={0.15}
           />
         </mesh>
 
-        {/* Vibrant cherry-blossom pink trees (#F472B6 & #FBCFE8) */}
-        <BlossomTree
-          position={[0.86, 0.36, 0.34]}
-          scale={0.9}
-          phase={index}
-          primaryCanopy="#F472B6"
-          secondaryCanopy="#FBCFE8"
-        />
-        <BlossomTree
-          position={[-0.78, 0.36, -0.45]}
-          scale={0.76}
-          phase={index + 1.7}
-          primaryCanopy="#FBCFE8"
-          secondaryCanopy="#F472B6"
-        />
-        <BlossomTree
-          position={[-0.55, 0.36, 0.72]}
-          scale={0.65}
-          phase={index + 3.1}
-          primaryCanopy="#F472B6"
-          secondaryCanopy="#FBCFE8"
-        />
-
-        {/* Unique miniature 3D landmark */}
-        <IslandLandmarkMesh
-          landmark={project.landmark}
-          accentHex={project.accentHex}
-          active={active}
-          index={index}
-        />
-
-        {/* Rose-gold warm beacon light on hover/select */}
-        {active && (
-          <pointLight
-            color="#FDE68A"
-            intensity={isSelected ? 3.0 : 1.8}
-            distance={7}
-            position={[0, 1.8, 0]}
-          />
-        )}
-
-        {/* Crisp floating HTML island nameplate */}
-        <Html
-          position={[0, 2.25, 0]}
-          center
-          distanceFactor={16}
-          zIndexRange={[20, 0]}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              soundEngine.playArrivalChime();
-              onSelect(project);
-            }}
-            onMouseEnter={() => {
-              if (
-                typeof navigator === 'undefined' ||
-                !('userActivation' in navigator) ||
-                navigator.userActivation.hasBeenActive
-              ) {
-                soundEngine.playHover();
-              }
-              onHover(project.id);
-            }}
-            onMouseLeave={() => onHover(null)}
-            className={`group flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-left transition-all duration-200 select-none whitespace-nowrap ${
-              isDimmed ? 'opacity-40' : 'opacity-100'
-            } ${
-              isSelected
-                ? 'scale-110 border-portfolio-pink-strong bg-portfolio-pink-strong text-white shadow-rose'
-                : active
-                  ? 'scale-105 border-portfolio-pink-strong bg-portfolio-surface text-portfolio-text shadow-rose-sm'
-                  : 'border-portfolio-line bg-portfolio-surface/92 text-portfolio-text backdrop-blur-md hover:border-portfolio-pink-strong'
-            }`}
-          >
-            <span
-              className="inline-block h-2 w-2 shrink-0 rounded-full"
-              style={{
-                backgroundColor: isSelected ? '#FFFFFF' : '#F43F5E',
-                boxShadow: '0 0 8px #F472B6',
-              }}
+        {/* Orbiting Glass Ring 1 */}
+        <group ref={ring1Ref} rotation={[Math.PI / 2.7, 0.25, 0]}>
+          <mesh>
+            <torusGeometry args={[1.38, 0.024, 18, 96]} />
+            <meshPhysicalMaterial
+              color="#FDA4AF"
+              emissive="#F472B6"
+              emissiveIntensity={0.35}
+              metalness={0.65}
+              roughness={0.14}
+              clearcoat={1}
+              transparent
+              opacity={0.85}
             />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider opacity-75">
-              {project.code}
-            </span>
-            <span className="text-xs font-semibold tracking-tight">
-              {project.shortLabel}
-            </span>
-          </button>
-        </Html>
+          </mesh>
+          <mesh position={[1.38, 0, 0]}>
+            <octahedronGeometry args={[0.075, 0]} />
+            <meshStandardMaterial
+              color="#FFF1F2"
+              emissive="#F472B6"
+              emissiveIntensity={1.3}
+            />
+          </mesh>
+        </group>
+
+        {/* Orbiting Brushed-Metal Ring 2 */}
+        <group ref={ring2Ref} rotation={[-Math.PI / 3.2, 0.45, 0]}>
+          <mesh>
+            <torusGeometry args={[1.64, 0.016, 16, 96]} />
+            <meshStandardMaterial
+              color="#E2C2D4"
+              emissive="#FDA4AF"
+              emissiveIntensity={0.22}
+              metalness={0.92}
+              roughness={0.22}
+            />
+          </mesh>
+          <mesh position={[-1.64, 0, 0]}>
+            <sphereGeometry args={[0.055, 12, 12]} />
+            <meshStandardMaterial
+              color="#FDE68A"
+              emissive="#F0C48A"
+              emissiveIntensity={1.2}
+            />
+          </mesh>
+        </group>
+
+        {/* Orbiting Delicate Rose-Glass Ring 3 */}
+        <group ref={ring3Ref} rotation={[0.5, 0.9, 0.3]}>
+          <mesh>
+            <torusGeometry args={[1.92, 0.012, 14, 96]} />
+            <meshPhysicalMaterial
+              color="#FBCFE8"
+              emissive="#F472B6"
+              emissiveIntensity={0.28}
+              roughness={0.1}
+              metalness={0.35}
+              transparent
+              opacity={0.58}
+            />
+          </mesh>
+        </group>
+
+        {/* Local sculptural glow */}
+        <pointLight
+          ref={rimLightRef}
+          color="#F472B6"
+          intensity={2.4}
+          distance={7}
+          decay={2}
+        />
       </group>
     </group>
   );

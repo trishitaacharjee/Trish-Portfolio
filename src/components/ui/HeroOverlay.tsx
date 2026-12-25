@@ -1,182 +1,217 @@
-import { useState } from 'react';
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Compass,
-  Home,
-  List,
-  MapPin,
-} from 'lucide-react';
+import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
 import { PROFILE, PROJECTS, ProjectItem } from '../../data/portfolioData';
 import { soundEngine } from '../../utils/sound';
 
 interface HeroOverlayProps {
   selectedProject: ProjectItem | null;
-  onStartTour: () => void;
-  onNextIsland: () => void;
-  onPrevIsland: () => void;
-  onReturnHome: () => void;
-  onSwitchTo2D: () => void;
+  hoveredId: string | null;
+  soundOn: boolean;
+  onHoverProject: (id: string | null) => void;
+  onSelectProject: (project: ProjectItem) => void;
+  onOpenAbout: () => void;
+  onToggle2D: () => void;
+  onToggleSound: () => void;
+  onResetView: () => void;
+}
+
+function playHoverSafe() {
+  if (
+    typeof navigator === 'undefined' ||
+    !('userActivation' in navigator) ||
+    navigator.userActivation.hasBeenActive
+  ) {
+    soundEngine.playHover();
+  }
 }
 
 export function HeroOverlay({
   selectedProject,
-  onStartTour,
-  onNextIsland,
-  onPrevIsland,
-  onReturnHome,
-  onSwitchTo2D,
+  hoveredId,
+  soundOn,
+  onHoverProject,
+  onSelectProject,
+  onOpenAbout,
+  onToggle2D,
+  onToggleSound,
+  onResetView,
 }: HeroOverlayProps) {
-  const [bioCollapsed, setBioCollapsed] = useState(false);
-
-  const selectedIndex = selectedProject
-    ? PROJECTS.findIndex((p) => p.id === selectedProject.id)
-    : -1;
+  const resumeHref = `${import.meta.env.BASE_URL}resume.pdf`;
 
   return (
-    <>
-      {/* Sleek, compact & collapsible bottom-left Bio Badge (no degree titles) */}
-      <div className="fixed bottom-20 left-3 z-30 pointer-events-none sm:bottom-5 sm:left-5">
-        <div className="glass-panel pointer-events-auto max-w-[260px] rounded-2xl px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-portfolio-pink-strong" />
-              <span className="truncate font-serif text-sm font-bold text-portfolio-text">
-                {PROFILE.name}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setBioCollapsed((c) => !c);
-              }}
-              aria-label={bioCollapsed ? 'Expand bio badge' : 'Collapse bio badge'}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-portfolio-line bg-portfolio-surface/75 text-portfolio-text-dim transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
-            >
-              {bioCollapsed ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
+    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-8">
+      {/* Top-Left Editorial Header & Vertical Project Index */}
+      <div className="flex max-w-xl flex-col gap-7">
+        {/* Bold Editorial Title */}
+        <header className="pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onResetView();
+            }}
+            className="group text-left focus:outline-none"
+          >
+            <h1 className="font-sans text-xl font-bold uppercase tracking-[0.18em] text-[#FFF1F2] transition-colors group-hover:text-[#F472B6] sm:text-2xl">
+              TRISHITA ACHARJEE
+            </h1>
+            <p className="mt-1 font-mono text-xs tracking-wide text-[#FDA4AF]/90 sm:text-[13px]">
+              Software &amp; AI Engineer · Bengaluru
+            </p>
+          </button>
+        </header>
 
-          {!bioCollapsed && (
-            <div className="mt-1 space-y-1">
-              <div className="font-mono text-[11px] font-semibold text-portfolio-pink-strong">
-                {PROFILE.roleTitle}
-              </div>
-              <div className="flex items-center gap-1 text-[11px] text-portfolio-text-dim">
-                <MapPin className="h-3 w-3 shrink-0 text-portfolio-pink-strong" />
-                <span>{PROFILE.location}</span>
-              </div>
-              <div className="pt-0.5 font-mono text-[10px] text-portfolio-text-dim/90">
-                Click an island to sail · Drag to orbit
-              </div>
+        {/* Clean Vertical Project Index (hidden smoothly while Project Detail View is open) */}
+        {!selectedProject && (
+          <nav
+            aria-label="Project Index"
+            className="pointer-events-auto flex max-h-[calc(100vh-14.5rem)] flex-col gap-1 overflow-y-auto pr-2"
+          >
+            <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[#FDA4AF]/65">
+              Selected Index ({PROJECTS.length})
             </div>
-          )}
-        </div>
+
+            {PROJECTS.map((project, idx) => {
+              const isHovered = hoveredId === project.id;
+              return (
+                <button
+                  key={project.id}
+                  type="button"
+                  onMouseEnter={() => {
+                    playHoverSafe();
+                    onHoverProject(project.id);
+                  }}
+                  onMouseLeave={() => onHoverProject(null)}
+                  onFocus={() => onHoverProject(project.id)}
+                  onBlur={() => onHoverProject(null)}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    soundEngine.playArrivalChime();
+                    onSelectProject(project);
+                  }}
+                  className={`group flex w-full items-baseline justify-between gap-4 rounded-lg px-2.5 py-2 text-left transition-all duration-200 ${
+                    isHovered
+                      ? 'bg-[#F472B6]/14 translate-x-1.5'
+                      : 'hover:bg-[#F472B6]/10'
+                  }`}
+                >
+                  <div className="flex items-baseline gap-3 min-w-0">
+                    <span
+                      className={`font-mono text-[11px] shrink-0 transition-colors ${
+                        isHovered ? 'text-[#F472B6]' : 'text-[#FDA4AF]/55'
+                      }`}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+
+                    <span className="truncate font-sans text-xs font-semibold uppercase tracking-[0.09em] sm:text-sm">
+                      <span
+                        className={`transition-colors ${
+                          isHovered ? 'text-[#F472B6]' : 'text-[#FBE9F0]'
+                        }`}
+                      >
+                        {project.title.toUpperCase()}
+                      </span>
+                      <span className="mx-2 font-mono text-[11px] font-normal text-[#FDA4AF]/45">
+                        //
+                      </span>
+                      <span
+                        className={`font-mono text-[11px] font-medium tracking-wider transition-colors ${
+                          isHovered ? 'text-[#FDA4AF]' : 'text-[#D3A8BC]/80'
+                        }`}
+                      >
+                        {project.category.toUpperCase()}
+                      </span>
+                    </span>
+                  </div>
+
+                  <ArrowUpRight
+                    className={`h-3.5 w-3.5 shrink-0 transition-all ${
+                      isHovered
+                        ? 'text-[#F472B6] opacity-100 translate-x-0'
+                        : 'text-[#FDA4AF] opacity-0 -translate-x-1'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
-      {/* Prominent bottom-center Interactive Tour & Explore Bar */}
-      <div className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 pointer-events-none w-max max-w-[calc(100vw-1.5rem)]">
-        <div className="glass-panel-strong pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full px-3 py-2 sm:px-4">
-          {selectedProject ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  soundEngine.playArrivalChime();
-                  onReturnHome();
-                }}
-                title="Sail back to Studio Island"
-                className="inline-flex items-center gap-1.5 rounded-full border border-portfolio-line bg-portfolio-surface/80 px-3 py-1.5 text-xs font-semibold text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
-              >
-                <Home className="h-3.5 w-3.5 text-portfolio-pink-strong" />
-                <span className="hidden sm:inline">Home</span>
-              </button>
+      {/* Minimal Editorial Footer & Sound Toggle */}
+      <footer className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#FBCFE8]/12 pt-4 text-xs">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#D3A8BC]">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenAbout();
+            }}
+            className="transition-colors hover:text-[#F472B6]"
+          >
+            About
+          </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  soundEngine.playArrivalChime();
-                  onPrevIsland();
-                }}
-                className="inline-flex items-center gap-1 rounded-full border border-portfolio-line bg-portfolio-surface/80 px-3 py-1.5 text-xs font-semibold text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Prev</span>
-              </button>
+          <a
+            href={PROFILE.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => soundEngine.playClick()}
+            className="transition-colors hover:text-[#F472B6]"
+          >
+            GitHub
+          </a>
 
-              <span className="px-2 font-mono text-[11px] font-semibold text-portfolio-text">
-                {selectedIndex + 1} / {PROJECTS.length} ·{' '}
-                <span className="text-portfolio-pink-strong">
-                  {selectedProject.shortLabel}
-                </span>
-              </span>
+          <a
+            href={`mailto:${PROFILE.email}`}
+            onClick={() => soundEngine.playClick()}
+            className="transition-colors hover:text-[#F472B6]"
+          >
+            Email
+          </a>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  soundEngine.playArrivalChime();
-                  onNextIsland();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-portfolio-pink-strong px-4 py-1.5 text-xs font-bold text-white shadow-rose-sm transition hover:-translate-y-0.5 hover:opacity-95"
-              >
-                <span>Next Island</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  soundEngine.playArrivalChime();
-                  onStartTour();
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-portfolio-pink-strong px-4 py-2 text-xs font-bold text-white shadow-rose-sm transition hover:-translate-y-0.5 hover:opacity-95 sm:text-sm"
-              >
-                <Compass className="h-4 w-4" />
-                <span>Start Guided Tour</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  soundEngine.playArrivalChime();
-                  onNextIsland();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-portfolio-line bg-portfolio-surface/85 px-3.5 py-2 text-xs font-semibold text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
-              >
-                <span>Next Island →</span>
-              </button>
-            </>
-          )}
-
-          <div className="h-4 w-px bg-portfolio-line hidden sm:block" />
+          <a
+            href={resumeHref}
+            download="Trishita_Acharjee_Resume.pdf"
+            onClick={() => soundEngine.playClick()}
+            className="transition-colors hover:text-[#F472B6]"
+          >
+            Resume
+          </a>
 
           <button
             type="button"
             onClick={() => {
               soundEngine.playClick();
-              onSwitchTo2D();
+              onToggle2D();
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-portfolio-line bg-portfolio-surface-2/85 px-3 py-1.5 text-xs font-semibold text-portfolio-text transition hover:border-portfolio-pink-strong hover:text-portfolio-pink-strong"
+            className="text-[#FDA4AF] transition-colors hover:text-[#F472B6]"
           >
-            <List className="h-3.5 w-3.5 text-portfolio-pink-strong" />
-            <span>2D List View</span>
+            2D Archive
           </button>
         </div>
-      </div>
-    </>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onToggleSound();
+          }}
+          aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
+          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] transition ${
+            soundOn
+              ? 'border-[#F472B6] bg-[#F472B6]/20 text-[#FFF1F2]'
+              : 'border-[#FBCFE8]/20 bg-[#230F28]/70 text-[#D3A8BC] hover:border-[#F472B6]/60 hover:text-[#FFF1F2]'
+          }`}
+        >
+          {soundOn ? (
+            <Volume2 className="h-3.5 w-3.5 text-[#F472B6]" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 text-[#FDA4AF]/75" />
+          )}
+          <span>🔊 Sound: {soundOn ? 'On' : 'Off'}</span>
+        </button>
+      </footer>
+    </div>
   );
 }

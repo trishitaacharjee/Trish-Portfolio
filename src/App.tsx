@@ -53,8 +53,8 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'3d' | '2d'>(() =>
     detectWebGL() ? '3d' : '2d'
   );
-  // Default to sunlit pink-blossom world; user can toggle to sunset berry anytime
-  const [isDark, setIsDark] = useState<boolean>(false);
+  // 3D studio uses dark-plum palette; 2D archive lets user toggle between blush/berry
+  const [isDark, setIsDark] = useState<boolean>(true);
   const [soundOn, setSoundOn] = useState<boolean>(false);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -62,8 +62,9 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-  }, [isDark]);
+    const theme = viewMode === '3d' ? 'dark' : isDark ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [isDark, viewMode]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -79,8 +80,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [contactOpen, selectedProject]);
 
-  const handleReturnHome = () => {
+  const handleResetView = () => {
     setSelectedProject(null);
+    setHoveredId(null);
     setResetSignal((prev) => prev + 1);
   };
 
@@ -94,32 +96,32 @@ export default function App() {
     setSoundOn(nextState);
   };
 
-  const handleStartTour = () => {
-    setSelectedProject(PROJECTS[0]);
-  };
-
-  const handleStepIsland = (direction: -1 | 1) => {
-    if (!selectedProject) {
-      setSelectedProject(direction === 1 ? PROJECTS[0] : PROJECTS[PROJECTS.length - 1]);
-      return;
+  const handleSculptureClick = () => {
+    if (selectedProject) {
+      const idx = PROJECTS.findIndex((p) => p.id === selectedProject.id);
+      setSelectedProject(PROJECTS[(idx + 1) % PROJECTS.length]);
+    } else if (hoveredId) {
+      const match = PROJECTS.find((p) => p.id === hoveredId);
+      setSelectedProject(match ?? PROJECTS[0]);
+    } else {
+      setSelectedProject(PROJECTS[0]);
     }
-    const idx = PROJECTS.findIndex((p) => p.id === selectedProject.id);
-    const nextIdx = (idx + direction + PROJECTS.length) % PROJECTS.length;
-    setSelectedProject(PROJECTS[nextIdx]);
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-portfolio-bg text-portfolio-text selection:bg-portfolio-pink-strong selection:text-white">
-      <Navbar
-        viewMode={viewMode}
-        isDark={isDark}
-        soundOn={soundOn}
-        onToggleView={handleToggleView}
-        onToggleTheme={() => setIsDark((d) => !d)}
-        onToggleSound={handleToggleSound}
-        onOpenContact={() => setContactOpen(true)}
-        onBrandClick={handleReturnHome}
-      />
+    <div className="relative min-h-screen w-full bg-[#1A0B1E] text-portfolio-text selection:bg-portfolio-pink-strong selection:text-white">
+      {viewMode === '2d' && (
+        <Navbar
+          viewMode={viewMode}
+          isDark={isDark}
+          soundOn={soundOn}
+          onToggleView={handleToggleView}
+          onToggleTheme={() => setIsDark((d) => !d)}
+          onToggleSound={handleToggleSound}
+          onOpenContact={() => setContactOpen(true)}
+          onBrandClick={handleResetView}
+        />
+      )}
 
       {viewMode === '3d' && webglAvailable ? (
         <WebGLErrorBoundary
@@ -134,25 +136,26 @@ export default function App() {
             <Scene
               selectedProject={selectedProject}
               hoveredId={hoveredId}
-              activeCategory="All"
-              isDark={isDark}
               resetSignal={resetSignal}
-              onHover={setHoveredId}
-              onSelect={setSelectedProject}
+              onSelectSculpture={handleSculptureClick}
+              onClearSelection={() => setSelectedProject(null)}
             />
 
             <HeroOverlay
               selectedProject={selectedProject}
-              onStartTour={handleStartTour}
-              onNextIsland={() => handleStepIsland(1)}
-              onPrevIsland={() => handleStepIsland(-1)}
-              onReturnHome={handleReturnHome}
-              onSwitchTo2D={() => setViewMode('2d')}
+              hoveredId={hoveredId}
+              soundOn={soundOn}
+              onHoverProject={setHoveredId}
+              onSelectProject={(project) => setSelectedProject(project)}
+              onOpenAbout={() => setContactOpen(true)}
+              onToggle2D={() => setViewMode('2d')}
+              onToggleSound={handleToggleSound}
+              onResetView={handleResetView}
             />
           </main>
         </WebGLErrorBoundary>
       ) : (
-        <main>
+        <main className="bg-portfolio-bg">
           <FallbackGrid
             webglUnavailable={!webglAvailable}
             onSelectProject={(project) => setSelectedProject(project)}

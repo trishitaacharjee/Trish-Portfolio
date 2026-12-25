@@ -69,7 +69,7 @@ export function ContactProfileModal({ isOpen, onClose }: ContactProfileModalProp
                   {PROFILE.name}
                 </h2>
                 <p className="font-mono text-xs text-portfolio-text-dim">
-                  {PROFILE.roleTitle} · M.Tech CS @ Ramaiah Institute of Technology
+                  {PROFILE.roleTitle} · {PROFILE.location}
                 </p>
               </div>
             </div>
